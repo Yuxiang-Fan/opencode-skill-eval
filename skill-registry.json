@@ -1,0 +1,410 @@
+{
+  "_comment": "技能台账 = 决策暂存区。skill-audit.py 读它做审计，--apply 把你的决定同步进 SKILL.md。",
+  "_fields": {
+    "zh": "面板显示的中文名",
+    "category": "分组，见 categories",
+    "note": "一句话说明",
+    "capability": "能力 ID。两个技能同 capability = 重复装，审计会报",
+    "aliases": "用户可能说的词。装前查重用，也用来解「能力描述 vs 技能描述」口径不一致",
+    "couples_with": "工作流耦合：什么情况下这个技能会去调另一个。这是声明，不是统计",
+    "not_for": "排除条款。--apply 会把它追加进 description"
+  },
+  "categories": {
+    "clarify": "需求澄清",
+    "orchestrate": "编排调度",
+    "writing": "写作表达",
+    "document": "文档产出",
+    "compute": "计算验证",
+    "ops": "环境运维",
+    "meta": "元能力"
+  },
+  "skills": {
+    "interview-me": {
+      "zh": "需求盘问",
+      "category": "clarify",
+      "note": "用户说不清要什么时，一次列 3-6 问，带默认值",
+      "capability": "requirement-clarify",
+      "aliases": [
+        "盘问",
+        "问清楚",
+        "clarify",
+        "requirements",
+        "别猜",
+        "先问我"
+      ],
+      "couples_with": [],
+      "not_for": "用户已说「别问了直接做」、简单可逆的小改动、查配置这类猜错也不用返工的事"
+    },
+    "prompt-master": {
+      "zh": "提示词转写",
+      "category": "clarify",
+      "note": "把自然语言任务改写成可执行规格；本机 agent 任务默认落 任务.md，说“直接做”则派 subagent 执行",
+      "capability": "prompt-rewrite",
+      "aliases": [
+        "prompt",
+        "交给它做",
+        "任务.md",
+        "写成提示词",
+        "提示词",
+        "改写提示词",
+        "派下去",
+        "直接做"
+      ],
+      "couples_with": [
+        {
+          "to": "interview-me",
+          "when": "用户描述缺目标工具、输入输出格式、硬约束或验收标准时，先盘问一轮再写",
+          "kind": "invoke"
+        },
+        {
+          "to": "conductor",
+          "when": "任务需要拆成多份并行派活时，交给 conductor 统筹；本技能只管一份规格",
+          "kind": "reference"
+        }
+      ],
+      "not_for": "用户要你直接执行任务（没有「写提示词」这个元指令）；纯英文提示词改写；目标工具是外部 AI 时不做交棒"
+    },
+    "conductor": {
+      "zh": "主策划",
+      "category": "orchestrate",
+      "note": "拆任务给多个子代理，先盘问再分工，统一验收",
+      "capability": "task-orchestration",
+      "aliases": [
+        "主策划",
+        "总指挥",
+        "指挥多个 agent",
+        "分工",
+        "orchestrate",
+        "拆任务"
+      ],
+      "couples_with": [
+        {
+          "to": "interview-me",
+          "when": "缺交付物、验收标准或边界时，先盘问再给计划",
+          "kind": "invoke"
+        },
+        {
+          "to": "parallel-api",
+          "when": "任务可拆成互不依赖的并行单元时，用它决定并发数",
+          "kind": "reference"
+        }
+      ],
+      "not_for": "单步小任务、严格串行链路、多个子代理要改同一个文件、根因未明的探索"
+    },
+    "parallel-api": {
+      "zh": "并行调用",
+      "category": "orchestrate",
+      "note": "多个子代理同时派活：判独立、按文件划写范围、合并后统一验收",
+      "capability": "parallel-toolcall",
+      "aliases": [
+        "parallel",
+        "subagent 并行",
+        "几个文件分别改",
+        "分头去查",
+        "加速",
+        "同时派几个子代理",
+        "多开几个agent",
+        "并行调用",
+        "扇出",
+        "批量处理"
+      ],
+      "couples_with": [
+        {
+          "to": "conductor",
+          "when": "用户要你当主策划、拆任务分工时，机制细节看本技能",
+          "kind": "reference"
+        }
+      ],
+      "not_for": "纯串行链路；多个任务要改同一个文件；共享可变状态；只问原理或只做评价"
+    },
+    "humanizer-zh": {
+      "zh": "中文写作去 AI 味",
+      "category": "writing",
+      "note": "中文报告/文档起草与润色，句长错落，忌排比",
+      "capability": "zh-writing",
+      "aliases": [
+        "润色",
+        "去 AI 味",
+        "改得自然",
+        "中文报告",
+        "顺一顺",
+        "压到多少字",
+        "polish",
+        "rewrite chinese",
+        "natural writing"
+      ],
+      "couples_with": [
+        {
+          "to": "docx",
+          "when": "成稿要交付成 Word 文件时，用它生成 .docx",
+          "kind": "handoff"
+        }
+      ],
+      "not_for": "英文论文写作（走 paper-en-workflow）；翻译；只讨论写作方法不给文稿"
+    },
+    "paper-en-workflow": {
+      "zh": "英文论文工作流",
+      "category": "writing",
+      "note": "SCI 论文改稿/审稿/终稿校对，按 Stage 路由",
+      "capability": "en-paper",
+      "aliases": [
+        "论文",
+        "SCI",
+        "改稿",
+        "审稿",
+        "reviewer",
+        "终稿校对",
+        "paper",
+        "manuscript",
+        "revision",
+        "reviewer response"
+      ],
+      "couples_with": [
+        {
+          "to": "humanizer-zh",
+          "when": "需要中文摘要或中文汇报稿时",
+          "kind": "reference"
+        }
+      ],
+      "not_for": "中文报告与中文写作（走 humanizer-zh）；非论文的英文写作"
+    },
+    "course-ppt-dense-bluewhite": {
+      "zh": "同济蓝白课程 PPT",
+      "category": "document",
+      "note": "高信息密度、少留白、论文插图优先",
+      "capability": "slide-deck",
+      "aliases": [
+        "PPT",
+        "汇报",
+        "幻灯片",
+        "同济模板",
+        "课程汇报",
+        "presentation",
+        "slide",
+        "deck",
+        "pptx"
+      ],
+      "couples_with": [],
+      "not_for": "纯文字大纲（不需要排版）；非课程汇报场景的商业提案"
+    },
+    "docx": {
+      "zh": "Word 文档",
+      "category": "document",
+      "note": "官方源，含 OOXML schema 校验脚本",
+      "capability": "word-docx",
+      "aliases": [
+        "Word",
+        "docx",
+        "文档",
+        "报告文件",
+        "dotx"
+      ],
+      "couples_with": [],
+      "not_for": "PDF 处理；表格计算（走 xlsx）；Google Docs"
+    },
+    "data-visualization": {
+      "zh": "数据可视化",
+      "category": "document",
+      "note": "matplotlib/seaborn/plotly 选型与配色",
+      "capability": "data-viz",
+      "aliases": [
+        "图表",
+        "可视化",
+        "chart",
+        "画图",
+        "dashboard",
+        "plot"
+      ],
+      "couples_with": [],
+      "not_for": "组织架构图、流程图这类非数据图；Kubernetes Helm Chart（词撞车）"
+    },
+    "class-video-transcribe": {
+      "zh": "课程视频转写",
+      "category": "document",
+      "note": "本机 GPU whisper，批量转写为文字稿",
+      "capability": "video-transcribe",
+      "aliases": [
+        "转写",
+        "字幕",
+        "网课",
+        "录播",
+        "whisper",
+        "语音转文字",
+        "video transcribe",
+        "transcribe",
+        "subtitle",
+        "asr",
+        "speech to text",
+        "lecture video"
+      ],
+      "couples_with": [
+        {
+          "to": "humanizer-zh",
+          "when": "转写完要整理成中文报告或纪要时",
+          "kind": "handoff"
+        },
+        {
+          "to": "image-vision",
+          "when": "课件画面里的文字要单独识别时",
+          "kind": "reference"
+        }
+      ],
+      "not_for": "实时字幕；在线会议转录；纯音频格式转换（不转文字）"
+    },
+    "image-vision": {
+      "zh": "图片兜底识别",
+      "category": "document",
+      "note": "已降级为兜底：模型无视觉能力或批量 OCR 时才用",
+      "capability": "image-read",
+      "aliases": [
+        "看图",
+        "OCR",
+        "识别图片",
+        "截图里的文字",
+        "image",
+        "screenshot",
+        "ocr"
+      ],
+      "couples_with": [],
+      "not_for": "模型本身能看图时（直接用 read 打开）；图片生成；视频画面分析"
+    },
+    "sympy": {
+      "zh": "符号计算",
+      "category": "compute",
+      "note": "精确解、保留 π 和根号，不接受浮点近似",
+      "capability": "symbolic-math",
+      "aliases": [
+        "符号计算",
+        "精确解",
+        "积分",
+        "解方程",
+        "sympy",
+        "保留根号"
+      ],
+      "couples_with": [],
+      "not_for": "浮点近似就够的数值计算（用 NumPy/SciPy）；画图；讨论符号与数值的取舍"
+    },
+    "derivation-checker": {
+      "zh": "推导核查",
+      "category": "compute",
+      "note": "逐步查代数，人负责物理直觉",
+      "capability": "math-verify",
+      "aliases": [
+        "查推导",
+        "验算",
+        "推导对不对",
+        "代数检查",
+        "derivation",
+        "verify math",
+        "check algebra"
+      ],
+      "couples_with": [
+        {
+          "to": "sympy",
+          "when": "需要精确化简或验证恒等式时，用它算而不是手推",
+          "kind": "invoke"
+        }
+      ],
+      "not_for": "从头做推导；判断物理意义是否合理（那要人看）"
+    },
+    "shell-hygiene": {
+      "zh": "残留进程清理",
+      "category": "ops",
+      "note": "先审计再清，不按名字批量杀",
+      "capability": "process-cleanup",
+      "aliases": [
+        "残留进程",
+        "孤儿进程",
+        "shell 挂着",
+        "清一下进程",
+        "taskkill",
+        "process cleanup",
+        "orphan process",
+        "kill process"
+      ],
+      "couples_with": [],
+      "not_for": "讨论方法论、写文档、判断某现象是否普遍、关 GUI 窗口、排查程序崩溃"
+    },
+    "find-skills": {
+      "zh": "生态找技能",
+      "category": "meta",
+      "note": "能力缺口时自己搜 npx skills find，可信源自动装",
+      "capability": "skill-discovery",
+      "aliases": [
+        "找技能",
+        "装个技能",
+        "有没有现成的",
+        "find skills",
+        "skills.sh"
+      ],
+      "couples_with": [],
+      "not_for": "本地已有同能力技能时；改错字、查配置这类不需要技能的任务"
+    },
+    "skill-creator": {
+      "zh": "技能创建与评测",
+      "category": "meta",
+      "note": "新建/改进技能，跑 eval 对比回归",
+      "capability": "skill-authoring",
+      "aliases": [
+        "写技能",
+        "新建技能",
+        "改技能",
+        "skill eval",
+        "技能评测"
+      ],
+      "couples_with": [],
+      "not_for": "只搜不写（走 find-skills）；改 AGENTS.md 全局路由"
+    },
+    "session-review": {
+      "zh": "会话复盘",
+      "category": "meta",
+      "note": "导出别的 agent 的会话时间线，由只读的 session-reviewer 回答「为什么效果不好/为什么没考虑 X」，只出建议",
+      "capability": "session-postmortem",
+      "aliases": [
+        "复盘",
+        "会话复盘",
+        "分析其他 agent 的交互",
+        "审一下这个会话",
+        "为什么效果不好",
+        "为什么没考虑",
+        "session review",
+        "post-mortem"
+      ],
+      "couples_with": [
+        {
+          "to": "conductor",
+          "when": "被审会话是 conductor 派活的父会话时，顺带看子会话的 parent_id",
+          "kind": "reference"
+        }
+      ],
+      "not_for": "审代码改动；审当前会话自己；多会话横向对比与量化打分（未实现）"
+    }
+  },
+  "retired": {
+    "interrogate": {
+      "zh": "旧版盘问",
+      "replaced_by": "interview-me",
+      "note": "2026-12-10 被 interview-me 取代，目录已删"
+    },
+    "customize-opencode": {
+      "zh": "opencode 定制",
+      "replaced_by": null,
+      "note": "目录已删，历史 6 次调用"
+    },
+    "paper-audit": {
+      "zh": "论文审计",
+      "replaced_by": "paper-en-workflow",
+      "note": "并入论文盒子流程"
+    },
+    "tiny": {
+      "zh": "测试用探针",
+      "replaced_by": null,
+      "note": "临时测试技能"
+    },
+    "dispatching-parallel-agents": {
+      "zh": "并行派活纪律",
+      "replaced_by": "parallel-api",
+      "note": "2026-12-16 决策树、prompt 对照表、真实案例已并入 parallel-api，目录移到 skill-eval/archive；npx skills update 可能重装，看到直接忽略"
+    }
+  }
+}

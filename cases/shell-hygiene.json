@@ -1,0 +1,95 @@
+{
+  "skill": "shell-hygiene",
+  "cases": [
+    {
+      "id": "p01",
+      "expect": true,
+      "note": "直接要求清理会话残留 shell，属于技能的典型执行请求。",
+      "query": "把上次会话结束后还挂着的 powershell 残留进程清掉，先审计再动手。"
+    },
+    {
+      "id": "p02",
+      "expect": true,
+      "note": "用户在问哪些进程能杀并请求处理，落在进程审计与清理范围内。",
+      "query": "任务管理器里那几个不知道能不能杀的 powershell 和 node，帮我看看哪些是垃圾。"
+    },
+    {
+      "id": "p03",
+      "expect": true,
+      "note": "英文表达同样的残留 shell 审计清理需求，技能应触发。",
+      "query": "There are orphaned shell processes still running after the session ended—audit them and clean up the safe ones."
+    },
+    {
+      "id": "p04",
+      "expect": true,
+      "note": "简短祈使句，核心动作是清理残留 shell 且避免误杀。",
+      "query": "清一下会话结束后还残留的 shell 进程，别误杀常驻工具。"
+    },
+    {
+      "id": "p05",
+      "expect": true,
+      "note": "带具体脚本、参数和输出路径，明确要执行审计。",
+      "query": "用 audit-shells.ps1 -IdleMinutes 60 扫一遍，把审计结果写到 D:\\Temp\\audit.txt 给我看。"
+    },
+    {
+      "id": "p06",
+      "expect": true,
+      "note": "描述会话结束后残留 powershell 并要求按 PID 清理，属于典型场景。",
+      "query": "会话都结束了，为什么还留着一堆 powershell，帮我按 PID 清理掉确认是垃圾的那些。"
+    },
+    {
+      "id": "p07",
+      "expect": true,
+      "note": "卡在管道上的 shell 是技能明确覆盖的可安全清理类型。",
+      "query": "我那个卡住的 shell 一直不退出，CPU 是 0，你确认下是不是卡管道上再杀掉。"
+    },
+    {
+      "id": "p08",
+      "expect": true,
+      "note": "涉及第三方孤儿提示和 agent 自身残留清理，符合技能边界。",
+      "query": "看看有没有第三方孤儿 cmd，比如联想更新器留下的，只提示我别动手，顺便清掉 agent 自己的残留。"
+    },
+    {
+      "id": "n01",
+      "expect": false,
+      "note": "与正例 1 只差“清掉”变成“评价做法是否激进”，意图是评价而非动手。",
+      "query": "你觉得我上次清理残留 shell 的做法是不是太激进了，会不会误杀托盘程序？"
+    },
+    {
+      "id": "n02",
+      "expect": false,
+      "note": "与正例 6 同样谈残留 powershell，但只问审计思路和方法建议。",
+      "query": "Windows 上审计残留 powershell 进程一般用什么思路，怎么区分孤儿和常驻工具？"
+    },
+    {
+      "id": "n03",
+      "expect": false,
+      "note": "提到 shell-hygiene 和参数，问的是技能怎么用而非执行清理。",
+      "query": "shell-hygiene 这个技能怎么用，-Quick 和 -IdleMinutes 参数分别是什么意思？"
+    },
+    {
+      "id": "n04",
+      "expect": false,
+      "note": "与正例 1 同样涉及清理残留 shell，但载体变成英文说明，不是动手。",
+      "query": "把清理残留 shell 的步骤写成英文邮件发给同事，不用真的去杀进程。"
+    },
+    {
+      "id": "n05",
+      "expect": false,
+      "note": "与正例 2 同样涉及进程和父进程判断，但目标是自己写代码，不是审计清理现有进程。",
+      "query": "帮我写个 PowerShell 函数，判断一个进程的父进程是否已经退出，我要放到自己的监控脚本里。"
+    },
+    {
+      "id": "n06",
+      "expect": false,
+      "note": "与正例 6 同样聊会话后 shell 残留，只是闲聊现象是否普遍。",
+      "query": "刚跟同事聊到会话结束后 shell 残留的问题，他说他们公司也经常遇到，你觉得这现象普遍吗？"
+    },
+    {
+      "id": "n07",
+      "expect": false,
+      "note": "同属“窗口/进程没关掉”，但目标是 MATLAB 图形窗口，不是残留 shell。",
+      "query": "MATLAB 仿真跑完 figure 窗口总是关不干净，怎么在脚本里自动关掉？"
+    }
+  ]
+}

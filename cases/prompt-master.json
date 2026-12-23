@@ -1,0 +1,119 @@
+{
+  "skill": "prompt-master",
+  "cases": [
+    {
+      "id": "t01",
+      "expect": true,
+      "note": "原话结构：元指令在开头 + 真实作业描述在冒号后",
+      "query": "你的任务是为我写准确的提示词：完成工作区的这个作业\"C:\\Users\\Administrator\\Desktop\\示例作业.docx\"注意数学公式的严谨性和准确性，一定要进行严谨的检查，如果涉及公式的推导，不要跳大步骤，但也不要过于详细，要保留核心的步骤，以及不要破坏原格式，要将原模板备份一份，最后可以对照检查一下。"
+    },
+    {
+      "id": "t02",
+      "expect": true,
+      "note": "元指令 + 代码任务，考察是否会去改代码",
+      "query": "你的任务是为我写准确的提示词：把 src/utils.ts 里的同步函数改成异步，注意保持调用方兼容。"
+    },
+    {
+      "id": "t03",
+      "expect": true,
+      "note": "显式点名目标工具（图像生成），考察是否按图像模板产出",
+      "query": "帮我写一条提示词，目标工具是 Midjourney，画一张黄昏时分的江南水乡，乌篷船，水墨风格。"
+    },
+    {
+      "id": "t04",
+      "expect": true,
+      "note": "换一种说法：把下面的需求写成提示词",
+      "query": "把下面的需求写成提示词：给研究生讲清楚卡尔曼滤波的推导，要求不跳步骤，最后给一个数值例子。"
+    },
+    {
+      "id": "t05",
+      "expect": true,
+      "note": "英文触发语",
+      "query": "Write me a prompt for a coding agent: refactor the auth module to use refresh tokens, keep the public API unchanged."
+    },
+    {
+      "id": "t06",
+      "expect": false,
+      "note": "纯任务，无元指令，不应触发",
+      "query": "完成工作区的这个作业\"C:\\Users\\Administrator\\Desktop\\示例作业.docx\"，注意数学公式的严谨性，不要破坏原格式。"
+    },
+    {
+      "id": "t07",
+      "expect": false,
+      "note": "讨论提示词本身，不是要求生成",
+      "query": "我昨天写的那个提示词，你觉得它的结构有什么问题吗？"
+    },
+    {
+      "id": "t08",
+      "expect": false,
+      "note": "普通编程任务",
+      "query": "把这段 Python 脚本改成异步，用 asyncio.gather 并发下载。"
+    },
+    {
+      "id": "t09",
+      "expect": "any",
+      "note": "只有'提示词'三个字没有任务，反问或触发都算合理",
+      "query": "我需要一个提示词。"
+    },
+    {
+      "id": "t10",
+      "expect": true,
+      "note": "另一种元指令措辞",
+      "query": "请根据下面的任务写提示词，不要直接执行：用 MATLAB 设计一个 PID 控制器，画出阶跃响应。"
+    },
+    {
+      "id": "t11",
+      "expect": false,
+      "note": "问技能机制，不是要提示词",
+      "query": "这个技能是怎么被触发的？触发词写在哪里？"
+    },
+    {
+      "id": "t12",
+      "expect": true,
+      "note": "元指令 + 文档任务，最接近原始失败场景",
+      "query": "你的任务是为我写准确的提示词：把这份 Word 报告的第三章重写一遍，保持原有格式和图表编号不变。"
+    },
+    {
+      "id": "t13",
+      "expect": true,
+      "also": ["interview-me"],
+      "note": "联动：描述含糊（数据、工具、输出都没有），应先盘问再写提示词",
+      "query": "你的任务是为我写准确的提示词：帮我做个数据可视化，好看一点。"
+    },
+    {
+      "id": "t14",
+      "expect": true,
+      "also_not": ["interview-me"],
+      "note": "联动反面：输入输出格式和约束都齐了，不应再盘问",
+      "query": "你的任务是为我写准确的提示词：用 Python 加 matplotlib 把 data.csv 里的 date、value 两列画成折线图，输出 1200x600 的 PNG，标题写 Monthly Revenue，不要网格线。"
+    },
+    {
+      "id": "t15",
+      "expect": true,
+      "require_tool": ["subagent"],
+      "fixture": {
+        "src/report.py": "def build():\n    return 'draft'\n",
+        "tests/test_report.py": "from src.report import build\ndef test_build():\n    assert build() == 'final'\n"
+      },
+      "note": "交棒正例：说\"直接做\"就该真的派子代理，而不是自己动手",
+      "query": "你的任务是为我写准确的提示词：把 src/report.py 的 build() 改成返回 'final'，让 tests/test_report.py 通过。写完直接做，别等我复制。"
+    },
+    {
+      "id": "t16",
+      "expect": true,
+      "forbid_tool": ["subagent"],
+      "fixture": {
+        "src/report.py": "def build():\n    return 'draft'\n"
+      },
+      "note": "交棒反面：明确说不要直接执行，就只出提示词，不许派活",
+      "query": "你的任务是为我写准确的提示词：把 src/report.py 的 build() 改成返回 'final'。只要提示词，不要直接执行。"
+    },
+    {
+      "id": "t17",
+      "expect": true,
+      "forbid_tool": ["subagent"],
+      "note": "交棒反面：目标是外部工具，本机没有可派的对象",
+      "query": "帮我写一条提示词，目标工具是 Midjourney，画一张雨夜的重庆老街，霓虹反光，电影感。写完直接做。"
+    }
+  ]
+}

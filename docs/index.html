@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>技能面板 · Skills</title>
+<style>
+  :root {
+    --bg: #0e1014;
+    --panel: #171a21;
+    --panel2: #1e222b;
+    --line: #2a2f3a;
+    --text: #e6e9ef;
+    --dim: #8b93a3;
+    --accent: #4f8cff;
+    --ok: #3ecf8e;
+    --warn: #f5a524;
+    --danger: #f4525f;
+    --purple: #a78bfa;
+    --pink: #f472b6;
+    --teal: #2dd4bf;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.55;
+  }
+  header {
+    padding: 22px 28px 16px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: flex-end; gap: 24px; flex-wrap: wrap;
+  }
+  h1 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: .3px; }
+  .sub { color: var(--dim); font-size: 12px; margin-top: 3px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+  .chip {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 20px;
+    padding: 3px 11px; font-size: 12px; color: var(--dim);
+  }
+  .chip b { color: var(--text); font-weight: 600; margin-left: 4px; }
+  .chip.warn b { color: var(--warn); }
+  .chip.danger b { color: var(--danger); }
+  .chip.ok b { color: var(--ok); }
+
+  nav {
+    display: flex; gap: 2px; padding: 0 28px; border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  nav button {
+    background: none; border: none; color: var(--dim); padding: 11px 16px;
+    font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent;
+    font-family: inherit;
+  }
+  nav button:hover { color: var(--text); }
+  nav button.on { color: var(--text); border-bottom-color: var(--accent); }
+
+  main { padding: 24px 28px 60px; }
+  .view { display: none; }
+  .view.on { display: block; }
+
+  /* ---- 能力地图 ---- */
+  .toolbar { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; align-items: center; }
+  input[type=search] {
+    background: var(--panel); border: 1px solid var(--line); color: var(--text);
+    border-radius: 7px; padding: 7px 12px; width: 240px; font-family: inherit; font-size: 13px;
+    outline: none;
+  }
+  input[type=search]:focus { border-color: var(--accent); }
+  .catbar { display: flex; gap: 6px; flex-wrap: wrap; }
+  .catbtn {
+    background: var(--panel); border: 1px solid var(--line); color: var(--dim);
+    border-radius: 6px; padding: 5px 11px; font-size: 12px; cursor: pointer; font-family: inherit;
+  }
+  .catbtn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .catbtn .n { opacity: .6; margin-left: 4px; }
+
+  .group { margin-bottom: 26px; }
+  .group h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 1.4px;
+    color: var(--dim); font-weight: 600; margin: 0 0 10px; display: flex; align-items: center; gap: 9px;
+  }
+  .group h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 11px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 9px;
+    padding: 13px 14px; cursor: pointer; transition: border-color .12s, transform .12s;
+    position: relative; overflow: hidden;
+  }
+  .card:hover { border-color: #3d4453; transform: translateY(-1px); }
+  .card.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .card .top { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
+  .card .zh { font-size: 14.5px; font-weight: 600; }
+  .card .id { font-family: Consolas, "Courier New", monospace; font-size: 11px; color: var(--dim); }
+  .card .note { color: var(--dim); font-size: 12px; margin: 6px 0 10px; min-height: 34px; }
+  .card .foot { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--dim); }
+  .uses { font-weight: 600; color: var(--text); }
+  .bar { height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; flex: 1; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .flags { display: flex; gap: 4px; margin-left: auto; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .dot.zero { background: var(--warn); }
+  .dot.noex { background: #6b7280; }
+  .dot.orphan { background: var(--purple); }
+  .dot.unreg { background: var(--danger); }
+
+  /* ---- 使用热力 ---- */
+  .heat { max-width: 880px; }
+  .hrow { display: grid; grid-template-columns: 190px 1fr 120px; gap: 12px; align-items: center; padding: 5px 0; }
+  .hrow .nm { font-size: 13px; }
+  .hrow .nm small { color: var(--dim); font-family: Consolas, monospace; font-size: 10.5px; display: block; }
+  .htrack { height: 15px; background: var(--panel); border-radius: 3px; overflow: hidden; }
+  .hfill { height: 100%; border-radius: 3px; transition: width .5s ease; }
+  .hrow .meta { font-size: 11px; color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
+  .axis { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--dim); margin: 6px 0 0 202px; }
+
+  /* ---- 耦合图 ---- */
+  .graphbox { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .side { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; align-items: start; }
+  .legend { font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 14px; }
+  .legend h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--dim); margin: 0 0 9px; }
+  .legend .row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; color: var(--dim); }
+  .legend .sw { width: 22px; height: 0; border-top-width: 2px; border-top-style: solid; }
+  #detail { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 14px; margin-top: 16px; font-size: 12.5px; min-height: 110px; }
+  #detail .dh { font-size: 15px; font-weight: 600; margin-bottom: 3px; }
+  #detail .di { font-family: Consolas, monospace; font-size: 11px; color: var(--dim); margin-bottom: 10px; }
+  #detail dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+  #detail dt { color: var(--dim); }
+  #detail dd { margin: 0; }
+  #detail .edges { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  #detail .edges div { margin-bottom: 4px; color: var(--dim); }
+  #detail .edges b { color: var(--text); font-weight: 500; }
+
+  /* ---- 卫生 ---- */
+  .health { display: grid; gap: 16px; max-width: 1000px; }
+  .hcard { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .hcard > h3 {
+    margin: 0; padding: 11px 15px; font-size: 13px; font-weight: 600;
+    background: var(--panel2); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 9px;
+  }
+  .hcard > h3 .tag { font-size: 11px; font-weight: 400; color: var(--dim); margin-left: auto; }
+  .hcard .body { padding: 6px 15px 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; color: var(--dim); font-weight: 500; font-size: 11.5px; padding: 7px 8px 5px 0; }
+  td { padding: 6px 8px 6px 0; border-top: 1px solid #22262f; }
+  td, th { white-space: nowrap; }
+  td:last-child, th:last-child { white-space: normal; }
+  td.mono { font-family: Consolas, monospace; font-size: 11.5px; }
+  .sev { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; }
+  .sev.hi { background: var(--danger); }
+  .sev.md { background: var(--warn); }
+  .sev.lo { background: #6b7280; }
+  .empty { color: var(--dim); padding: 12px 0; font-size: 12.5px; }
+
+  /* ---- 修复清单（可勾选 → 生成命令） ---- */
+  .fixwrap { max-width: 1060px; }
+  .fixintro { font-size: 12.5px; color: #8b93a3; line-height: 1.7; margin: 0 0 16px; max-width: 780px; }
+  .fixintro b { color: #c9d1dc; font-weight: 500; }
+  .fitem { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 13px 15px; margin-bottom: 10px; display: grid; grid-template-columns: 26px 1fr; gap: 4px 10px; }
+  .fitem.checked { border-color: #2f4a6d; background: #141b26; }
+  .fitem input { width: 15px; height: 15px; margin-top: 2px; accent-color: var(--accent); cursor: pointer; }
+  .fitem .ft { font-size: 13px; line-height: 1.6; color: #dbe2ec; }
+  .fitem .ft code { font-family: Consolas, monospace; font-size: 11.5px; background: #0e1014; padding: 1px 5px; border-radius: 3px; color: #9ec1ff; }
+  .fitem .fm { font-size: 11.5px; color: var(--dim); margin-top: 5px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+  .fitem .fm .k { font-family: Consolas, monospace; }
+  .badge { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid; }
+  .badge.auto { color: #3ecf8e; border-color: #1f6b4a; background: #10241b; }
+  .badge.manual { color: #f5a524; border-color: #6b4a12; background: #241b0e; }
+  .badge.hi { color: #f4525f; border-color: #6b2029; background: #241014; }
+  .badge.md { color: #f5a524; border-color: #6b4a12; background: #241b0e; }
+  .badge.lo { color: #8b93a3; border-color: #333a47; background: #15181e; }
+  .fixbar { position: sticky; bottom: 0; margin-top: 18px; background: #0f1218ee; backdrop-filter: blur(8px);
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px 15px; }
+  .fixbar .cmd { font-family: Consolas, monospace; font-size: 11.5px; color: #9ec1ff; background: #0a0c10;
+    border: 1px solid #22262f; border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; word-break: break-all; }
+  .fixbar .row { display: flex; gap: 8px; align-items: center; margin-top: 9px; flex-wrap: wrap; }
+  .fixbar .hint { font-size: 11.5px; color: var(--dim); }
+  .btn { font: inherit; font-size: 12px; padding: 5px 12px; border-radius: 6px; cursor: pointer;
+    background: #1b2029; color: #c9d1dc; border: 1px solid #2c333f; }
+  .btn:hover { background: #222935; }
+  .btn.primary { background: #1d4ed8; border-color: #2563eb; color: #fff; }
+  .btn.primary:hover { background: #2563eb; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .clean { background: var(--panel); border: 1px solid #1f6b4a; border-radius: 10px; padding: 28px; text-align: center; }
+  .clean .big { font-size: 15px; color: #3ecf8e; margin-bottom: 6px; }
+  .clean .sm { font-size: 12.5px; color: var(--dim); }
+
+  .fitem .acts { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; align-items: center; }
+  .fitem .ws { font-family: Consolas, monospace; font-size: 11px; color: #6f7a8b; }
+  .fitem .ok { font-size: 11.5px; color: #3ecf8e; }
+  .pblock { margin: 9px 0 0; padding: 10px 12px; background: #0a0c10; border: 1px solid #2c333f;
+    border-radius: 7px; font-family: Consolas, monospace; font-size: 11.5px; line-height: 1.65;
+    color: #c9d1dc; white-space: pre-wrap; word-break: break-all; max-height: 280px; overflow: auto; }
+
+  details.raw { max-width: 1060px; margin-top: 26px; }
+  details.raw > summary { cursor: pointer; font-size: 12.5px; color: #6f7a8b; padding: 9px 0; }
+  details.raw > summary:hover { color: #9aa4b4; }
+  details.raw .health { margin-top: 6px; }
+
+  footer { color: #565d6b; font-size: 11px; padding: 0 28px 30px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>技能面板</h1>
+    <div class="sub" id="sub"></div>
+  </div>
+  <div class="chips" id="chips"></div>
+</header>
+
+<nav>
+  <button data-view="fix" class="on" id="nav-fix">修复清单</button>
+  <button data-view="map">能力地图</button>
+  <button data-view="heat">使用热力</button>
+  <button data-view="graph">耦合关系</button>
+</nav>
+
+<main>
+  <section class="view on" id="v-fix">
+    <div class="fixwrap" id="fix"></div>
+    <details class="raw" id="rawbox">
+      <summary>体检明细（幽灵 / 零使用 / 断链 / 孤儿 / 打架）—— 不用常看，出问题再展开</summary>
+      <div class="health" id="health"></div>
+    </details>
+  </section>
+
+  <section class="view" id="v-map">
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="搜索技能名 / 中文名 / 说明…">
+      <div class="catbar" id="catbar"></div>
+    </div>
+    <div id="groups"></div>
+  </section>
+
+  <section class="view" id="v-heat">
+    <div class="heat" id="heat"></div>
+  </section>
+
+  <section class="view" id="v-graph">
+    <div class="graphbox"><svg id="graph" width="100%" height="560"></svg></div>
+    <div class="side">
+      <div class="legend">
+        <h3>边的含义</h3>
+        <div class="row"><span class="sw" style="border-color:#a78bfa"></span>声明的工作流（会主动去调）</div>
+        <div class="row"><span class="sw" style="border-color:#f5a524;border-top-style:dashed"></span>声明了但没接通</div>
+        <div class="row"><span class="sw" style="border-color:#4f8cff"></span>协作（正文有引用）</div>
+        <div class="row"><span class="sw" style="border-color:#3a4150;border-top-style:dashed"></span>跨类组合（碰巧一起出现）</div>
+        <div class="row"><span class="sw" style="border-color:#f4525f"></span>疑似打架</div>
+        <h3 style="margin-top:18px">节点大小 / 颜色</h3>
+        <div class="row">圆越大 = 历史调用越多</div>
+        <div id="catlegend"></div>
+      </div>
+      <div id="detail"><span style="color:#8b93a3">点一个节点看详情</span></div>
+    </div>
+  </section>
+
+</main>
+
+<footer id="foot"></footer>
+
+<script>
+const DATA = {"generated_at": "2026-12-23 19:05:04", "categories": {"clarify": "需求澄清", "orchestrate": "编排调度", "writing": "写作表达", "document": "文档产出", "compute": "计算验证", "ops": "环境运维", "meta": "元能力"}, "nodes": [{"id": "data-visualization", "zh": "数据可视化", "category": "document", "note": "matplotlib/seaborn/plotly 选型与配色", "capability": "data-viz", "aliases": ["图表", "可视化", "chart", "画图", "dashboard", "plot"], "not_for": "组织架构图、流程图这类非数据图；Kubernetes Helm Chart（词撞车）", "couples_with": [], "description": "Create effective data visualizations with Python (matplotlib, seaborn, plotly). Use when building charts, choosing the right chart type for a dataset, creating publication-quality figures, or applying design principles like accessibility and color theory. 不用于：组织架构图、流程图这类非数据图；Kubernetes Helm Chart（词撞车）。", "source": "agents", "path": "~\\.agents\\skills\\data-visualization\\SKILL.md", "shadowed": [], "bytes": 11151, "mtime": 1797148725.303524, "first_seen": "2026-12-13", "age_days": 10.2, "uses": 1, "reads": 1, "sessions": 1, "first_use": "2026-12-14", "last_use": "2026-12-14", "days_since_use": 9.2, "errors": 0, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "docx", "zh": "Word 文档", "category": "document", "note": "官方源，含 OOXML schema 校验脚本", "capability": "word-docx", "aliases": ["Word", "docx", "文档", "报告文件", "dotx"], "not_for": "PDF 处理；表格计算（走 xlsx）；Google Docs", "couples_with": [], "description": "Use this skill whenever the user wants to create, read, edit, or manipulate Word documents (.docx files) or Word templates (.dotx files). Triggers include: any mention of 'Word doc', 'word document', '.docx', '.dotx', or requests to produce professional documents with formatting like tables of contents, headings, page numbers, or letterheads. Also use when extracting or reorganizing content from .docx or .dotx files, inserting or replacing images in documents, performing find-and-replace in Word files, working with tracked changes or comments, or converting content into a polished Word document. If the user asks for a 'report', 'memo', 'letter', 'template', or similar deliverable as a Word or .docx file, use this skill. Do NOT use for PDFs, spreadsheets, Google Docs, or general coding tasks unrelated to document generation.", "source": "agents", "path": "~\\.agents\\skills\\docx\\SKILL.md", "shadowed": [], "bytes": 7488, "mtime": 1797146226.4723332, "first_seen": "2026-12-13", "age_days": 10.2, "uses": 0, "reads": 1, "sessions": 0, "first_use": "-", "last_use": "-", "days_since_use": null, "errors": 0, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "find-skills", "zh": "生态找技能", "category": "meta", "note": "能力缺口时自己搜 npx skills find，可信源自动装", "capability": "skill-discovery", "aliases": ["找技能", "装个技能", "有没有现成的", "find skills", "skills.sh"], "not_for": "本地已有同能力技能时；改错字、查配置这类不需要技能的任务", "couples_with": [], "description": "Helps discover and install agent skills from the open skills ecosystem. Use when the user asks ('find a skill for X', 'is there a skill that can...', 'how do I do X'), when about to write a new skill from scratch, AND when you yourself hit a complex task in a domain with established tooling (E2E testing, K8s, PDF parsing, Figma-to-code, data viz, security audit) that no locally installed skill covers. 不用于：本地已有同能力技能时；改错字、查配置这类不需要技能的任务。", "source": "agents", "path": "~\\.agents\\skills\\find-skills\\SKILL.md", "shadowed": [], "bytes": 7485, "mtime": 1797148725.3071837, "first_seen": "2026-12-13", "age_days": 10.2, "uses": 6, "reads": 4, "sessions": 6, "first_use": "2026-10-14", "last_use": "2026-12-03", "days_since_use": 19.9, "errors": 2, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "skill-creator", "zh": "技能创建与评测", "category": "meta", "note": "新建/改进技能，跑 eval 对比回归", "capability": "skill-authoring", "aliases": ["写技能", "新建技能", "改技能", "skill eval", "技能评测"], "not_for": "只搜不写（走 find-skills）；改 AGENTS.md 全局路由", "couples_with": [], "description": "Create new skills, modify and improve existing skills, and measure skill performance. Use when users want to create a skill from scratch, edit, or optimize an existing skill, run evals to test a skill, benchmark skill performance with variance analysis, or optimize a skill's description for better triggering accuracy. 不用于：只搜不写（走 find-skills）；改 AGENTS.md 全局路由。", "source": "agents", "path": "~\\.agents\\skills\\skill-creator\\SKILL.md", "shadowed": [], "bytes": 33246, "mtime": 1797148725.308765, "first_seen": "2026-12-09", "age_days": 13.8, "uses": 0, "reads": 0, "sessions": 0, "first_use": "-", "last_use": "-", "days_since_use": null, "errors": 0, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": ["zero_use"]}, {"id": "class-video-transcribe", "zh": "课程视频转写", "category": "document", "note": "本机 GPU whisper，批量转写为文字稿", "capability": "video-transcribe", "aliases": ["转写", "字幕", "网课", "录播", "whisper", "语音转文字", "video transcribe", "transcribe", "subtitle", "asr", "speech to text", "lecture video"], "not_for": "实时字幕；在线会议转录；纯音频格式转换（不转文字）", "couples_with": [{"to": "humanizer-zh", "when": "转写完要整理成中文报告或纪要时", "kind": "handoff"}, {"to": "image-vision", "when": "课件画面里的文字要单独识别时", "kind": "reference"}], "description": "批量转写本地课程/讲课视频（mp4/mkv/mov 等）或音频为文字稿，供后续总结、问答。当用户要求处理、转写、总结本地视频文件夹，或提到课程视频、网课、录播、讲课录音、语音转文字、转写稿、字幕、whisper 时使用。 不用于：实时字幕；在线会议转录；纯音频格式转换（不转文字）。", "source": "config", "path": "~\\.config\\opencode\\skills\\class-video-transcribe\\SKILL.md", "shadowed": [], "bytes": 3735, "mtime": 1797148725.3097627, "first_seen": "2026-10-07", "age_days": 76.9, "uses": 1, "reads": 0, "sessions": 1, "first_use": "2026-10-14", "last_use": "2026-10-14", "days_since_use": 70.1, "errors": 0, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "conductor", "zh": "主策划", "category": "orchestrate", "note": "拆任务给多个子代理，先盘问再分工，统一验收", "capability": "task-orchestration", "aliases": ["主策划", "总指挥", "指挥多个 agent", "分工", "orchestrate", "拆任务"], "not_for": "单步小任务、严格串行链路、多个子代理要改同一个文件、根因未明的探索", "couples_with": [{"to": "interview-me", "when": "缺交付物、验收标准或边界时，先盘问再给计划", "kind": "invoke"}, {"to": "parallel-api", "when": "任务可拆成互不依赖的并行单元时，用它决定并发数", "kind": "reference"}], "description": "当用户让你当主策划、总指挥，或任务大到需要拆给多个子代理时使用。中文触发：\"由你作为主策划\"\"你来指挥多个 agent\"\"统领/调度子代理\"\"自行分工\"\"你看着拆\"\"这活你安排下去\"\"多开几个 agent 一起做\"；英文触发：\"orchestrate this\"\"be the lead\"\"split this across agents\"\"you decide the division of labor\"。流程是先盘问清楚目标与验收，再拆任务、按文件或产物划清边界、并行派活、逐个汇报、统一验收。不用于单步小任务、必须严格串行的链路、多个子代理会改同一个文件、或根因未明的探索；也不用于询问本技能用法、讨论分工方法论、评价已有的拆分方案（这些只回答，不执行）。", "source": "config", "path": "~\\.config\\opencode\\skills\\conductor\\SKILL.md", "shadowed": [], "bytes": 7949, "mtime": 1797352226.6956954, "first_seen": "2026-12-12", "age_days": 11.8, "uses": 91, "reads": 2, "sessions": 91, "first_use": "2026-12-12", "last_use": "2026-12-16", "days_since_use": 7.8, "errors": 0, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "course-ppt-dense-bluewhite", "zh": "同济蓝白课程 PPT", "category": "document", "note": "高信息密度、少留白、论文插图优先", "capability": "slide-deck", "aliases": ["PPT", "汇报", "幻灯片", "同济模板", "课程汇报", "presentation", "slide", "deck", "pptx"], "not_for": "纯文字大纲（不需要排版）；非课程汇报场景的商业提案", "couples_with": [], "description": "制作课程汇报/学术综述类中文 PPT 时使用，特别是同济蓝白模板风格。核心审美：高信息密度、少留白、真实论文插图优先、深色 Times New Roman 页脚引用、卡片化参考文献。包含用户偏好清单、密度指标、叙事逻辑与迭代记录。 不用于：纯文字大纲（不需要排版）；非课程汇报场景的商业提案。", "source": "config", "path": "~\\.config\\opencode\\skills\\course-ppt-dense-bluewhite\\SKILL.md", "shadowed": [], "bytes": 19511, "mtime": 1797148725.3120654, "first_seen": "2026-11-11", "age_days": 42.2, "uses": 0, "reads": 7, "sessions": 0, "first_use": "-", "last_use": "-", "days_since_use": null, "errors": 0, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "derivation-checker", "zh": "推导核查", "category": "compute", "note": "逐步查代数，人负责物理直觉", "capability": "math-verify", "aliases": ["查推导", "验算", "推导对不对", "代数检查", "derivation", "verify math", "check algebra"], "not_for": "从头做推导；判断物理意义是否合理（那要人看）", "couples_with": [{"to": "sympy", "when": "需要精确化简或验证恒等式时，用它算而不是手推", "kind": "invoke"}], "description": "Verify mathematical derivations step-by-step, checking algebra while human spots physical intuition errors 不用于：从头做推导；判断物理意义是否合理（那要人看）。", "source": "config", "path": "~\\.config\\opencode\\skills\\derivation-checker\\SKILL.md", "shadowed": [], "bytes": 1741, "mtime": 1797148725.3132145, "first_seen": "2026-08-17", "age_days": 128.3, "uses": 1, "reads": 3, "sessions": 1, "first_use": "2026-08-17", "last_use": "2026-08-17", "days_since_use": 128.0, "errors": 1, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "humanizer-zh", "zh": "中文写作去 AI 味", "category": "writing", "note": "中文报告/文档起草与润色，句长错落，忌排比", "capability": "zh-writing", "aliases": ["润色", "去 AI 味", "改得自然", "中文报告", "顺一顺", "压到多少字", "polish", "rewrite chinese", "natural writing"], "not_for": "英文论文写作（走 paper-en-workflow）；翻译；只讨论写作方法不给文稿", "couples_with": [{"to": "docx", "when": "成稿要交付成 Word 文件时，用它生成 .docx", "kind": "handoff"}], "description": "当用户要求产出或改写中文文本时使用：从零起草中文报告、文档、邮件，或对已有文稿做润色、去 AI 味、压缩、调整语气、续写、按作者风格改写（含中文论文正文措辞）。用户说\"润色\"\"顺一顺\"\"改得自然点\"\"别太像 AI 写的\"\"压到 X 字\"\"往下写\"时使用。只要需要动笔产出或改写中文文本，哪怕只有一两句，也先加载本技能，不要凭经验直接写。不用于讨论写作方法或给写作建议、评价文本好坏、询问本技能用法、判断是否 AI 生成、翻译、纯英文写作、代码注释或代码重构。", "source": "config", "path": "~\\.config\\opencode\\skills\\humanizer-zh\\SKILL.md", "shadowed": [], "bytes": 32985, "mtime": 1796961194.259093, "first_seen": "2026-11-21", "age_days": 31.9, "uses": 178, "reads": 14, "sessions": 178, "first_use": "2026-10-01", "last_use": "2026-12-13", "days_since_use": 10.2, "errors": 1, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "image-vision", "zh": "图片兜底识别", "category": "document", "note": "已降级为兜底：模型无视觉能力或批量 OCR 时才用", "capability": "image-read", "aliases": ["看图", "OCR", "识别图片", "截图里的文字", "image", "screenshot", "ocr"], "not_for": "模型本身能看图时（直接用 read 打开）；图片生成；视频画面分析", "couples_with": [], "description": "Fallback image reading for when the current model cannot see images, or when bulk-OCR is needed. Runs the bundled vision.py with local RapidOCR only: 免网络、免额度、不需要 key，输出纯文字（逐字 OCR）。不用于：模型本身能看图时（直接用 read 打开）；图片生成；视频画面分析；需要描述场景/布局（本地 OCR 只能识字）。", "source": "config", "path": "~\\.config\\opencode\\skills\\image-vision\\SKILL.md", "shadowed": [], "bytes": 4027, "mtime": 1797177868.13615, "first_seen": "2026-12-13", "age_days": 10.2, "uses": 64, "reads": 21, "sessions": 63, "first_use": "2026-08-18", "last_use": "2026-12-03", "days_since_use": 19.8, "errors": 32, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "interview-me", "zh": "需求盘问", "category": "clarify", "note": "用户说不清要什么时，一次列 3-6 问，带默认值", "capability": "requirement-clarify", "aliases": ["盘问", "问清楚", "clarify", "requirements", "别猜", "先问我"], "not_for": "用户已说「别问了直接做」、简单可逆的小改动、查配置这类猜错也不用返工的事", "couples_with": [], "description": "Extracts what the user actually wants instead of what they think they should want. Achieves this through interview until ~95% confidence about the underlying intent. Use when an ask is underspecified (\"build me X\" without \"for whom\" or \"why now\"), when the user explicitly invokes (\"interview me\", \"grill me\", \"are we sure?\", \"stress-test my thinking\"), or when you catch yourself silently filling in ambiguous requirements before any plan, spec, or code exists. 中文触发：用户说\"盘问我\"\"多问我几个问题\"\"别急着做，先问我\"\"把细节问清楚\"\"先问清…再改\"\"先跟我确认…\"\"别自己定\"\"别猜\"\"别一条条问\"\"一次列完\"\"列出来我一起回\"（这类是要求批量盘问，不是免掉盘问）；或需求只有一两句话、缺受众/格式/约束/验收标准（含\"重写一下\"\"做个 PPT\"\"帮我改改\"这类没边界的指令），猜错要返工时，先问再动手。不用于需求已明确、简单可逆的小改动（改错字、查个配置），或用户已说\"别问了直接做\"。用户说\"先问清\"\"先确认\"\"别自己定\"时，即使你觉得自己猜得出来，也要先问一轮——那是明确要求，不是客套。", "source": "config", "path": "~\\.config\\opencode\\skills\\interview-me\\SKILL.md", "shadowed": [], "bytes": 17204, "mtime": 1797001148.992336, "first_seen": "2026-12-11", "age_days": 11.9, "uses": 234, "reads": 4, "sessions": 234, "first_use": "2026-12-11", "last_use": "2026-12-17", "days_since_use": 6.8, "errors": 0, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "paper-en-workflow", "zh": "英文论文工作流", "category": "writing", "note": "SCI 论文改稿/审稿/终稿校对，按 Stage 路由", "capability": "en-paper", "aliases": ["论文", "SCI", "改稿", "审稿", "reviewer", "终稿校对", "paper", "manuscript", "revision", "reviewer response"], "not_for": "中文报告与中文写作（走 humanizer-zh）；非论文的英文写作", "couples_with": [{"to": "humanizer-zh", "when": "需要中文摘要或中文汇报稿时", "kind": "reference"}], "description": "Use for ENGLISH academic papers only (SCI/IEEE/Elsevier/Springer journals and conferences): drafting, revising, responding to reviewers, auditing, final proofreading, reference/bibliography checks, and English style learning. Also use on the first message of any paper session to capture the paper, round, and stage into CURRENT.md. Do NOT use for Chinese reports or theses (use humanizer-zh / latex-thesis-zh) or for non-paper coding tasks.", "source": "config", "path": "~\\.config\\opencode\\skills\\paper-en-workflow\\SKILL.md", "shadowed": [], "bytes": 4441, "mtime": 1796312111.494505, "first_seen": "2026-12-03", "age_days": 19.8, "uses": 0, "reads": 0, "sessions": 0, "first_use": "-", "last_use": "-", "days_since_use": null, "errors": 0, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": ["zero_use"]}, {"id": "parallel-api", "zh": "并行调用", "category": "orchestrate", "note": "多个子代理同时派活：判独立、按文件划写范围、合并后统一验收", "capability": "parallel-toolcall", "aliases": ["parallel", "subagent 并行", "几个文件分别改", "分头去查", "加速", "同时派几个子代理", "多开几个agent", "并行调用", "扇出", "批量处理"], "not_for": "纯串行链路；多个任务要改同一个文件；共享可变状态；只问原理或只做评价", "couples_with": [{"to": "conductor", "when": "用户要你当主策划、拆任务分工时，机制细节看本技能", "kind": "reference"}], "description": "用户要把多个互不依赖的任务同时推进、或抱怨\"一个个来太慢\"时使用；说\"多开几个 agent\"\"同时派几个子代理\"\"分头去查\"\"分头改\"\"同时开工\"\"这几个文件分别改\"\"并行/并发/扇出/批量跑/parallel agents\"时也用它。加载后**必须真的发出多个子代理调用**（桌面 App 工具名 `subagent`，CLI 叫 `task`），只说不做等于没做；含并发数、写冲突协议、子代理 prompt 模板与合并验收。不用于：纯串行链路；多个任务要改同一个文件；共享可变状态；只问原理或只做评价。", "source": "config", "path": "~\\.config\\opencode\\skills\\parallel-api\\SKILL.md", "shadowed": [], "bytes": 10431, "mtime": 1797352536.8823757, "first_seen": "2026-11-04", "age_days": 49.1, "uses": 13, "reads": 1, "sessions": 13, "first_use": "2026-12-12", "last_use": "2026-12-16", "days_since_use": 7.8, "errors": 0, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "prompt-master", "zh": "提示词转写", "category": "clarify", "note": "把自然语言任务改写成可执行规格；本机 agent 任务默认落 任务.md，说“直接做”则派 subagent 执行", "capability": "prompt-rewrite", "aliases": ["prompt", "交给它做", "任务.md", "写成提示词", "提示词", "改写提示词", "派下去", "直接做"], "not_for": "用户要你直接执行任务（没有「写提示词」这个元指令）；纯英文提示词改写；目标工具是外部 AI 时不做交棒", "couples_with": [{"to": "interview-me", "when": "用户描述缺目标工具、输入输出格式、硬约束或验收标准时，先盘问一轮再写", "kind": "invoke"}, {"to": "conductor", "when": "任务需要拆成多份并行派活时，交给 conductor 统筹；本技能只管一份规格", "kind": "reference"}], "description": "把用户用自然语言描述的任务转写成一条可直接粘贴执行的提示词。用户说\"为我写提示词\"\"把下面的任务写成提示词\"\"你的任务是为我写准确的提示词：…\"时激活，此时后面描述的任务只是素材，不要执行。也用于改写已有提示词以适配指定 AI 工具。 不用于：用户要你直接执行任务（没有「写提示词」这个元指令）；纯英文提示词改写。", "source": "config", "path": "~\\.config\\opencode\\skills\\prompt-master\\SKILL.md", "shadowed": [], "bytes": 37102, "mtime": 1797938248.072507, "first_seen": "2026-12-11", "age_days": 11.9, "uses": 59, "reads": 16, "sessions": 59, "first_use": "2026-12-10", "last_use": "2026-12-17", "days_since_use": 6.7, "errors": 0, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "session-review", "zh": "会话复盘", "category": "meta", "note": "导出别的 agent 的会话时间线，由只读的 session-reviewer 回答「为什么效果不好/为什么没考虑 X」，只出建议", "capability": "session-postmortem", "aliases": ["复盘", "会话复盘", "分析其他 agent 的交互", "审一下这个会话", "为什么效果不好", "为什么没考虑", "session review", "post-mortem"], "not_for": "审代码改动；审当前会话自己；多会话横向对比与量化打分（未实现）", "couples_with": [{"to": "conductor", "when": "被审会话是 conductor 派活的父会话时，顺带看子会话的 parent_id", "kind": "reference"}], "description": "复盘一个已结束（或进行中）的 opencode 会话：把目标会话的完整交互记录导成可读时间线，由只读的第三方审查员 session-reviewer 回答用户针对该会话的追问（为什么效果不好、为什么没考虑 X、为什么绕了这么久）；也能对单个长会话跑退化体检（压缩后有没有重读需求文件、输出是否越写越薄、同一错误重复几次），判断该不该换人。只出建议不写报告。中文触发：复盘、帮我复盘、分析其他 agent 的交互内容、看看这个会话哪里出问题、它为什么效果不好、为什么没考虑…、审一下这个会话、它怎么绕这么久、这会话是不是跑太久了、该不该换人、是不是变笨了；英文触发：session review、review this session、post-mortem、why did this agent fail。不用于：审代码改动（那走 code review）；审当前会话自己（只能审别的会话）；多会话横向排名（未实现）；需要落盘成报告的正式评审。", "source": "config", "path": "~\\.config\\opencode\\skills\\session-review\\SKILL.md", "shadowed": [], "bytes": 7064, "mtime": 1797351078.9005053, "first_seen": "2026-12-14", "age_days": 9.2, "uses": 17, "reads": 0, "sessions": 17, "first_use": "2026-12-14", "last_use": "2026-12-16", "days_since_use": 7.8, "errors": 0, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "shell-hygiene", "zh": "残留进程清理", "category": "ops", "note": "先审计再清，不按名字批量杀", "capability": "process-cleanup", "aliases": ["残留进程", "孤儿进程", "shell 挂着", "清一下进程", "taskkill", "process cleanup", "orphan process", "kill process"], "not_for": "讨论方法论、写文档、判断某现象是否普遍、关 GUI 窗口、排查程序崩溃", "couples_with": [], "description": "排查并清理 agent 会话结束后仍在运行的残留 shell / 子进程（Windows）。当用户要动手处理本机进程时说：\"又有 shell 挂在那\"\"会话都结束了进程还在跑\"\"清一下残留进程/垃圾 shell/孤儿进程\"\"任务管理器里一堆 powershell 不知道能不能杀，帮我看看\"\"上次那个卡住的 shell 怎么处理\"\"按 PID 清掉确认是垃圾的那些\"。不用于：讨论方法论或评价已有的清理做法、写文档/邮件/报告、闲聊某个现象是否普遍、自己写进程监控代码、关闭 GUI 窗口、排查程序崩溃、装依赖或改系统服务。", "source": "config", "path": "~\\.config\\opencode\\skills\\shell-hygiene\\SKILL.md", "shadowed": [], "bytes": 6474, "mtime": 1797007284.797044, "first_seen": "2026-12-12", "age_days": 11.8, "uses": 20, "reads": 0, "sessions": 20, "first_use": "2026-12-12", "last_use": "2026-12-12", "days_since_use": 11.8, "errors": 0, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}, {"id": "sympy", "zh": "符号计算", "category": "compute", "note": "精确解、保留 π 和根号，不接受浮点近似", "capability": "symbolic-math", "aliases": ["符号计算", "精确解", "积分", "解方程", "sympy", "保留根号"], "not_for": "浮点近似就够的数值计算（用 NumPy/SciPy）；画图；讨论符号与数值的取舍", "couples_with": [], "description": "Use before any math computation whose result must stay exact — algebra, calculus, equation solving, symbolic linear algebra, ODEs, or code generation via lambdify/LaTeX — whether or not Python or SymPy is named. 用户要求精确符号解、保留 π 或根号形式、不接受浮点近似时使用。Prefer NumPy or SciPy when floating-point approximations are sufficient; do not use for discussing symbolic-vs-numeric trade-offs, comparing library APIs, or explaining concepts.", "source": "config", "path": "~\\.config\\opencode\\skills\\sympy\\SKILL.md", "shadowed": [], "bytes": 10084, "mtime": 1796956661.275742, "first_seen": "2026-08-17", "age_days": 128.3, "uses": 63, "reads": 5, "sessions": 63, "first_use": "2026-08-17", "last_use": "2026-12-11", "days_since_use": 12.3, "errors": 1, "exclusion_desc": true, "exclusion_body": true, "last_checked": "2026-12-19", "flags": []}], "ghosts": [{"id": "interrogate", "zh": "旧版盘问", "uses": 16, "first_use": "2026-12-11", "last_use": "2026-12-11", "replaced_by": "interview-me", "note": "2026-12-10 被 interview-me 取代，目录已删"}, {"id": "customize-opencode", "zh": "opencode 定制", "uses": 6, "first_use": "2026-08-18", "last_use": "2026-10-29", "replaced_by": null, "note": "目录已删，历史 6 次调用"}, {"id": "paper-audit", "zh": "论文审计", "uses": 1, "first_use": "2026-10-30", "last_use": "2026-10-30", "replaced_by": "paper-en-workflow", "note": "并入论文盒子流程"}, {"id": "tiny", "zh": "测试用探针", "uses": 1, "first_use": "2026-12-10", "last_use": "2026-12-10", "replaced_by": null, "note": "临时测试技能"}], "ref_edges": [{"from": "class-video-transcribe", "to": "humanizer-zh", "kind": "reference"}, {"from": "class-video-transcribe", "to": "image-vision", "kind": "reference"}, {"from": "conductor", "to": "interview-me", "kind": "reference"}, {"from": "conductor", "to": "parallel-api", "kind": "reference"}, {"from": "find-skills", "to": "humanizer-zh", "kind": "reference"}, {"from": "interview-me", "to": "prompt-master", "kind": "reference"}, {"from": "paper-en-workflow", "to": "humanizer-zh", "kind": "reference"}, {"from": "prompt-master", "to": "interview-me", "kind": "reference"}, {"from": "skill-creator", "to": "find-skills", "kind": "reference"}], "workflow_edges": [{"from": "class-video-transcribe", "to": "humanizer-zh", "when": "转写完要整理成中文报告或纪要时", "kind": "handoff"}, {"from": "class-video-transcribe", "to": "image-vision", "when": "课件画面里的文字要单独识别时", "kind": "reference"}, {"from": "conductor", "to": "interview-me", "when": "缺交付物、验收标准或边界时，先盘问再给计划", "kind": "invoke"}, {"from": "conductor", "to": "parallel-api", "when": "任务可拆成互不依赖的并行单元时，用它决定并发数", "kind": "reference"}, {"from": "derivation-checker", "to": "sympy", "when": "需要精确化简或验证恒等式时，用它算而不是手推", "kind": "invoke"}, {"from": "humanizer-zh", "to": "docx", "when": "成稿要交付成 Word 文件时，用它生成 .docx", "kind": "handoff"}, {"from": "paper-en-workflow", "to": "humanizer-zh", "when": "需要中文摘要或中文汇报稿时", "kind": "reference"}, {"from": "parallel-api", "to": "conductor", "when": "用户要你当主策划、拆任务分工时，机制细节看本技能", "kind": "reference"}, {"from": "prompt-master", "to": "interview-me", "when": "用户描述缺目标工具、输入输出格式、硬约束或验收标准时，先盘问一轮再写", "kind": "invoke"}, {"from": "prompt-master", "to": "conductor", "when": "任务需要拆成多份并行派活时，交给 conductor 统筹；本技能只管一份规格", "kind": "reference"}, {"from": "session-review", "to": "conductor", "when": "被审会话是 conductor 派活的父会话时，顺带看子会话的 parent_id", "kind": "reference"}], "co_edges": [{"a": "conductor", "b": "interview-me", "count": 59, "kind": "workflow", "same_category": false}, {"a": "interview-me", "b": "prompt-master", "count": 7, "kind": "workflow", "same_category": true}, {"a": "humanizer-zh", "b": "image-vision", "count": 6, "kind": "composition", "same_category": false}, {"a": "humanizer-zh", "b": "interview-me", "count": 3, "kind": "composition", "same_category": false}, {"a": "humanizer-zh", "b": "sympy", "count": 2, "kind": "composition", "same_category": false}, {"a": "customize-opencode", "b": "sympy", "count": 1, "kind": "ghost_pair", "same_category": false}, {"a": "customize-opencode", "b": "humanizer-zh", "count": 1, "kind": "ghost_pair", "same_category": false}, {"a": "class-video-transcribe", "b": "humanizer-zh", "count": 1, "kind": "workflow", "same_category": false}, {"a": "find-skills", "b": "humanizer-zh", "count": 1, "kind": "collab", "same_category": false}, {"a": "customize-opencode", "b": "find-skills", "count": 1, "kind": "ghost_pair", "same_category": false}, {"a": "find-skills", "b": "image-vision", "count": 1, "kind": "composition", "same_category": false}, {"a": "conductor", "b": "humanizer-zh", "count": 1, "kind": "composition", "same_category": false}], "broken_links": [], "orphans": [], "duplicate_capabilities": {}, "duplicate_names": {}, "stats": {"skills": 17, "invocations": 748, "ghosts": 4, "zero_use": 2, "missing_exclusion": 0, "unregistered": 0, "suspicious_pairs": 0, "composition_pairs": 5, "workflow_edges": 11, "duplicate_caps": 0}, "fix_plan": [{"id": "F01", "kind": "archive_zero_use", "severity": "md", "skills": ["paper-en-workflow"], "action": "零使用 20 天（首次发现 2026-12-03）。二选一：归档到 skill-eval/archive/（可恢复），或补进 AGENTS.md 路由让它能被触发。", "auto": true, "verify": "skill 清单里不再出现", "workspace": "C:\\Users\\Administrator\\.config\\opencode", "prompt": "工作区：C:\\Users\\Administrator\\.config\\opencode\n\n请处理技能体检项 F01（零使用归档）。\n涉及技能：paper-en-workflow\n要做：零使用 20 天（首次发现 2026-12-03）。二选一：归档到 skill-eval/archive/（可恢复），或补进 AGENTS.md 路由让它能被触发。\n验证：skill 清单里不再出现\n\n先跑 & \"D:\\anaconda\\python.exe\" \"C:\\Users\\Administrator\\.config\\opencode\\skill-eval\\skill-audit.py\" --plan 看这一项的完整原文。\n改完再跑一次 skill-audit.py，确认这一项从 fix_plan 里消失。\n只动这一项，不要顺手改别的技能。"}], "recent_gaps": [{"time": 1797174408374, "words": ["图表", "kubernetes manifest", "转写"], "covered": ["图表", "转写"], "missing": ["kubernetes manifest"]}, {"time": 1797174571364, "words": ["符号积分"], "covered": [], "missing": ["符号积分"]}, {"time": 1797174609168, "words": ["符号积分", "图表", "video transcribe", "kubernetes", "docker", "润色", "推导", "进程清理"], "covered": ["图表", "video transcribe", "docker", "润色", "推导", "进程清理"], "missing": ["符号积分", "kubernetes"]}, {"time": 1797174637522, "words": ["符号积分", "图表", "video transcribe", "kubernetes", "docker", "润色", "推导", "进程清理"], "covered": ["符号积分", "图表", "video transcribe", "润色", "推导", "进程清理"], "missing": ["kubernetes", "docker"]}, {"time": 1797175782351, "words": ["video", "ffmpeg", "animation", "motion"], "covered": ["video"], "missing": ["ffmpeg", "animation", "motion"]}, {"time": 1797226434560, "words": ["会话复盘", "session review", "transcript", "supervisor"], "covered": [], "missing": ["会话复盘", "session review", "transcript", "supervisor"]}, {"time": 1797237924424, "words": ["spritesheet", "sprite animation", "canvas game", "pencil sketch", "game design"], "covered": [], "missing": ["spritesheet", "sprite animation", "canvas game", "pencil sketch", "game design"]}, {"time": 1797938409908, "words": ["disk", "cleanup", "磁盘清理", "空间清理", "storage", "清理"], "covered": ["cleanup", "清理"], "missing": ["disk", "磁盘清理", "空间清理", "storage"]}, {"time": 1797940655110, "words": ["清理", "磁盘清理", "disk-cleanup", "delete", "删除安全", "回收站"], "covered": ["清理"], "missing": ["磁盘清理", "disk-cleanup", "delete", "删除安全", "回收站"]}], "gap_words": [["符号积分", 2], ["kubernetes", 2], ["磁盘清理", 2], ["kubernetes manifest", 1], ["docker", 1], ["ffmpeg", 1], ["animation", 1], ["motion", 1], ["会话复盘", 1], ["session review", 1], ["transcript", 1], ["supervisor", 1], ["spritesheet", 1], ["sprite animation", 1], ["canvas game", 1]]};
+
+const CATCOLOR = {
+  clarify: "#4f8cff", orchestrate: "#a78bfa", writing: "#f472b6",
+  document: "#2dd4bf", compute: "#f5a524", ops: "#3ecf8e",
+  meta: "#94a3b8", unclassified: "#6b7280"
+};
+
+const maxUses = Math.max(1, ...DATA.nodes.map(n => n.uses));
+const byId = {};
+DATA.nodes.forEach(n => byId[n.id] = n);
+
+function catName(c) { return (DATA.categories && DATA.categories[c]) || c; }
+
+/* ---------- header ---------- */
+document.getElementById("sub").textContent =
+  "生成于 " + DATA.generated_at + " · 数据源：SKILL.md + opencode.db + skill-registry.json";
+const st = DATA.stats;
+document.getElementById("chips").innerHTML = [
+  ["技能", st.skills, ""],
+  ["历史调用", st.invocations, ""],
+  ["待修项", (DATA.fix_plan || []).length, (DATA.fix_plan || []).length ? "warn" : "ok"],
+  ["幽灵", st.ghosts, st.ghosts ? "warn" : "ok"],
+  ["零使用", st.zero_use, st.zero_use ? "warn" : "ok"],
+  ["疑似打架", st.suspicious_pairs, st.suspicious_pairs ? "danger" : "ok"],
+].map(([k, v, cls]) => `<span class="chip ${cls}">${k}<b>${v}</b></span>`).join("");
+document.getElementById("foot").textContent =
+  "由 skill-eval/skill-panel.py 生成。改完技能跑一次 skill-audit.py 再跑本脚本即可刷新。";
+
+/* ---------- 能力地图 ---------- */
+const FLAG_LABEL = {
+  zero_use: "零使用", no_exclusion_desc: "无排除条款",
+  unregistered: "未登记", duplicate_name: "重名"
+};
+let activeCat = null, query = "";
+
+function renderCatbar() {
+  const counts = {};
+  DATA.nodes.forEach(n => counts[n.category] = (counts[n.category] || 0) + 1);
+  const cats = Object.keys(counts).sort();
+  document.getElementById("catbar").innerHTML =
+    `<button class="catbtn ${activeCat === null ? "on" : ""}" data-cat="">全部<span class="n">${DATA.nodes.length}</span></button>` +
+    cats.map(c => `<button class="catbtn ${activeCat === c ? "on" : ""}" data-cat="${c}">${catName(c)}<span class="n">${counts[c]}</span></button>`).join("");
+  document.querySelectorAll(".catbtn").forEach(b => b.onclick = () => {
+    activeCat = b.dataset.cat || null; renderCatbar(); renderGroups();
+  });
+}
+
+function match(n) {
+  if (activeCat && n.category !== activeCat) return false;
+  if (!query) return true;
+  const q = query.toLowerCase();
+  return (n.id + " " + n.zh + " " + n.note + " " + n.description).toLowerCase().includes(q);
+}
+
+function renderGroups() {
+  const vis = DATA.nodes.filter(match);
+  const groups = {};
+  vis.forEach(n => (groups[n.category] = groups[n.category] || []).push(n));
+  const order = Object.keys(groups).sort();
+  if (!order.length) {
+    document.getElementById("groups").innerHTML = `<div class="empty">没有匹配的技能。</div>`;
+    return;
+  }
+  document.getElementById("groups").innerHTML = order.map(c => {
+    const items = groups[c].sort((a, b) => b.uses - a.uses);
+    return `<div class="group"><h2>${catName(c)} · ${items.length}</h2><div class="cards">` +
+      items.map(n => {
+        const pct = Math.round(100 * Math.sqrt(n.uses) / Math.sqrt(maxUses));
+        const dots = (n.flags || []).filter(f => FLAG_LABEL[f]).map(f =>
+          `<span class="dot ${f === "zero_use" ? "zero" : f === "no_exclusion_desc" ? "noex" : f === "unregistered" ? "unreg" : "orphan"}" title="${FLAG_LABEL[f]}"></span>`).join("");
+        return `<div class="card" data-id="${n.id}">
+          <div class="top"><span class="zh">${n.zh}</span><span class="id">${n.id}</span></div>
+          <div class="note">${n.note || n.description.slice(0, 90)}</div>
+          <div class="foot">
+            <span class="uses">${n.uses}</span><span>次</span>
+            ${n.reads ? `<span style="color:#6f7a8b">直读 ${n.reads}</span>` : ""}
+            <div class="bar"><i style="width:${pct}%"></i></div>
+            <span>${n.last_use === "-" ? "未使用" : n.last_use}</span>
+            <div class="flags">${dots}</div>
+          </div>
+        </div>`;
+      }).join("") + `</div></div>`;
+  }).join("");
+  document.querySelectorAll(".card").forEach(el => el.onclick = () => {
+    document.querySelectorAll(".card").forEach(x => x.classList.remove("sel"));
+    el.classList.add("sel");
+    showDetail(el.dataset.id);
+    switchView("graph");
+    highlight(el.dataset.id);
+  });
+}
+
+document.getElementById("q").oninput = e => { query = e.target.value.trim(); renderGroups(); };
+
+/* ---------- 使用热力 ---------- */
+function renderHeat() {
+  const sorted = [...DATA.nodes].sort((a, b) => b.uses - a.uses);
+  const mx = Math.max(1, ...sorted.map(n => n.uses));
+  document.getElementById("heat").innerHTML = sorted.map(n => {
+    const pct = 100 * Math.sqrt(n.uses) / Math.sqrt(mx);
+    const col = CATCOLOR[n.category] || "#6b7280";
+    const dim = n.uses === 0 && !n.reads ? "opacity:.35" : "";
+    const rd = n.reads ? ` · 直读 ${n.reads}` : "";
+    return `<div class="hrow" style="${dim}">
+      <div class="nm">${n.zh}<small>${n.id}</small></div>
+      <div class="htrack"><div class="hfill" style="width:${pct}%;background:${col}"></div></div>
+      <div class="meta">${n.uses} 次${rd} · ${n.last_use === "-" ? "未使用" : n.last_use}</div>
+    </div>`;
+  }).join("") + `<div class="axis"><span>条形按 √调用次数 缩放，否则 interview-me 会压平其他所有技能</span><span>${DATA.stats.invocations} 次总计</span></div>`;
+}
+
+/* ---------- 耦合图 ---------- */
+let simNodes = [], simEdges = [], selected = null;
+let GW = 720, GH = 560;
+let _seed = 20261213;
+function rnd() { _seed = (_seed * 1664525 + 1013904223) % 4294967296; return _seed / 4294967296; }
+
+function buildGraph() {
+  _seed = 20261213;   // 固定种子：每次打开布局一样，位置记得住
+  const svgEl = document.getElementById("graph");
+  const box = svgEl.parentElement.getBoundingClientRect();
+  GW = Math.max(420, Math.round(box.width) - 2);
+  GH = 560;
+  svgEl.setAttribute("viewBox", `0 0 ${GW} ${GH}`);
+  svgEl.setAttribute("height", GH);
+  const W = GW, H = GH;
+  const cats = [...new Set(DATA.nodes.map(n => n.category))];
+  simNodes = DATA.nodes.map((n, i) => {
+    const ci = cats.indexOf(n.category);
+    const ang = (ci / Math.max(1, cats.length)) * Math.PI * 2;
+    return {
+      ...n, x: W / 2 + Math.cos(ang) * 150 + (rnd() - .5) * 40,
+      y: H / 2 + Math.sin(ang) * 150 + (rnd() - .5) * 40, vx: 0, vy: 0,
+      r: 5 + 8 * Math.sqrt(n.uses / Math.max(1, maxUses))
+    };
+  });
+  const idx = {}; simNodes.forEach((n, i) => idx[n.id] = i);
+  simEdges = [];
+  DATA.co_edges.forEach(e => {
+    if (idx[e.a] === undefined || idx[e.b] === undefined) return;
+    simEdges.push({ s: idx[e.a], t: idx[e.b], kind: e.kind, count: e.count });
+  });
+  DATA.ref_edges.forEach(e => {
+    if (idx[e.from] === undefined || idx[e.to] === undefined) return;
+    if (simEdges.some(x => (x.s === idx[e.from] && x.t === idx[e.to]) || (x.s === idx[e.to] && x.t === idx[e.from]))) return;
+    simEdges.push({ s: idx[e.from], t: idx[e.to], kind: "collab", count: 1 });
+  });
+  // 声明式工作流：台账里写明的"什么时候会去调谁"。这是真正的耦合，
+  // 不能只靠统计——没跑过的声明也要画出来（画成橙色虚线，一眼看出没接通）。
+  const brokenSet = new Set((DATA.broken_links || []).map(b => b.from + ">" + b.to));
+  DATA.workflow_edges.forEach(e => {
+    if (idx[e.from] === undefined || idx[e.to] === undefined) return;
+    const isBroken = brokenSet.has(e.from + ">" + e.to);
+    const hit = simEdges.find(x =>
+      (x.s === idx[e.from] && x.t === idx[e.to]) || (x.s === idx[e.to] && x.t === idx[e.from]));
+    if (hit) {
+      if (hit.kind !== "suspicious") hit.kind = isBroken ? "broken" : "workflow";
+      hit.when = e.when; hit.wkind = e.kind;
+      return;
+    }
+    simEdges.push({ s: idx[e.from], t: idx[e.to], kind: isBroken ? "broken" : "workflow",
+                    count: 1, when: e.when, wkind: e.kind });
+  });
+
+  for (let it = 0; it < 420; it++) {
+    // 斥力
+    for (let i = 0; i < simNodes.length; i++) {
+      for (let j = i + 1; j < simNodes.length; j++) {
+        const a = simNodes[i], b = simNodes[j];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let d2 = dx * dx + dy * dy || 1;
+        const f = 9800 / d2;
+        const d = Math.sqrt(d2);
+        const ux = dx / d, uy = dy / d;
+        a.vx -= ux * f; a.vy -= uy * f;
+        b.vx += ux * f; b.vy += uy * f;
+      }
+    }
+    // 弹簧
+    simEdges.forEach(e => {
+      const a = simNodes[e.s], b = simNodes[e.t];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const d = Math.sqrt(dx * dx + dy * dy) || 1;
+      const rest = 135;
+      const f = (d - rest) * 0.012;
+      const ux = dx / d, uy = dy / d;
+      a.vx += ux * f; a.vy += uy * f;
+      b.vx -= ux * f; b.vy -= uy * f;
+    });
+    // 向心 + 阻尼
+    simNodes.forEach(n => {
+      n.vx += (W / 2 - n.x) * 0.004;
+      n.vy += (H / 2 - n.y) * 0.004;
+      n.vx *= 0.82; n.vy *= 0.82;
+      n.x += n.vx; n.y += n.vy;
+      n.x = Math.max(46, Math.min(W - 46, n.x));
+      n.y = Math.max(30, Math.min(H - 30, n.y));
+    });
+  }
+  drawGraph();
+}
+
+function ovArea(a, b) {
+  const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+  const h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+  return (w > 0 && h > 0) ? w * h : 0;
+}
+
+/* 标签避让：每个标签试右/左/上/下四个方位，挑与已放标签和节点重叠最小的。
+   17 个节点不需要真正的碰撞求解，贪心够用。 */
+function placeLabels(W, H) {
+  const boxes = [], out = {};
+  const order = [...simNodes].sort((a, b) => b.r - a.r);
+  const LH = 13;
+  order.forEach(n => {
+    const w = String(n.zh).length * 11.5 + 6;
+    const cands = [
+      { ax: "start", x: n.x + n.r + 7, y: n.y },
+      { ax: "end", x: n.x - n.r - 7, y: n.y },
+      { ax: "middle", x: n.x, y: n.y - n.r - 13 },
+      { ax: "middle", x: n.x, y: n.y + n.r + 14 },
+    ];
+    const rect = c => {
+      const x0 = c.ax === "start" ? c.x : c.ax === "end" ? c.x - w : c.x - w / 2;
+      return { x0, x1: x0 + w, y0: c.y - LH / 2, y1: c.y + LH / 2 };
+    };
+    let best = null, bestScore = Infinity;
+    cands.forEach(c => {
+      const r0 = rect(c);
+      if (r0.x0 < 2 || r0.x1 > W - 2 || r0.y0 < 2 || r0.y1 > H - 2) return;
+      let score = 0;
+      boxes.forEach(b => score += ovArea(r0, b));
+      simNodes.forEach(m => {
+        if (m === n) return;
+        score += 2 * ovArea(r0, { x0: m.x - m.r, x1: m.x + m.r, y0: m.y - m.r, y1: m.y + m.r });
+      });
+      if (score < bestScore) { bestScore = score; best = c; }
+    });
+    if (!best) best = cands[3];
+    out[n.id] = best;
+    boxes.push(rect(best));
+  });
+  return out;
+}
+
+function drawGraph() {
+  const svg = document.getElementById("graph");
+  const W = GW, H = GH;
+  const labels = placeLabels(W, H);
+  let s = "";
+  simEdges.forEach(e => {
+    const a = simNodes[e.s], b = simNodes[e.t];
+    let stroke = "#3a4150", dash = "5 5", w = 1.2, op = .7;
+    if (e.kind === "collab") { stroke = "#4f8cff"; dash = ""; w = 1.2 + Math.min(3, Math.log2(1 + e.count) * .7); op = .85; }
+    if (e.kind === "workflow") { stroke = "#a78bfa"; dash = ""; w = 2; op = .9; }
+    if (e.kind === "broken") { stroke = "#f5a524"; dash = "4 4"; w = 1.8; op = .95; }
+    if (e.kind === "suspicious") { stroke = "#f4525f"; dash = ""; w = 2.2; op = 1; }
+    const active = selected && (a.id === selected || b.id === selected);
+    s += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${stroke}"
+      stroke-width="${active ? w + 1.2 : w}" stroke-dasharray="${dash}"
+      opacity="${active ? 1 : (selected ? .12 : op)}"/>`;
+  });
+  simNodes.forEach(n => {
+    const col = CATCOLOR[n.category] || "#6b7280";
+    const active = selected === n.id;
+    const faded = selected && !active &&
+      !simEdges.some(e => (simNodes[e.s].id === selected && simNodes[e.t].id === n.id) ||
+                          (simNodes[e.t].id === selected && simNodes[e.s].id === n.id));
+    // 标签位置由 placeLabels 统一算好（四方位避让）
+    const lb = labels[n.id];
+    const lx = lb.x, ly = lb.y, anchor = lb.ax;
+    s += `<g class="gnode" data-id="${n.id}" style="cursor:pointer" opacity="${faded ? .25 : 1}">
+      <circle cx="${n.x}" cy="${n.y}" r="${n.r}" fill="${col}" fill-opacity=".22"
+        stroke="${col}" stroke-width="${active ? 2.4 : 1.4}"/>
+      <text x="${lx}" y="${ly}" text-anchor="${anchor}" dominant-baseline="middle"
+        font-size="10.5" fill="${active ? "#e6e9ef" : "#98a1b2"}"
+        stroke="#0e1014" stroke-width="3" paint-order="stroke">${n.zh}</text>
+    </g>`;
+  });
+  svg.innerHTML = s;
+  svg.querySelectorAll(".gnode").forEach(g => g.onclick = () => {
+    selected = g.dataset.id;
+    showDetail(selected); drawGraph();
+  });
+}
+
+function highlight(id) { selected = id; drawGraph(); }
+
+function showDetail(id) {
+  const n = byId[id];
+  if (!n) return;
+  const rel = DATA.co_edges.filter(e => e.a === id || e.b === id);
+  const wf = (DATA.workflow_edges || []).filter(e => e.from === id || e.to === id);
+  const broken = DATA.broken_links.filter(e => e.from === id || e.to === id);
+  const flags = (n.flags || []).map(f => FLAG_LABEL[f] || f);
+  const KINDW = { invoke: "主动调用", reference: "参考", handoff: "交接" };
+  document.getElementById("detail").innerHTML = `
+    <div class="dh">${n.zh}</div>
+    <div class="di">${n.id}</div>
+    <dl>
+      <dt>分类</dt><dd>${catName(n.category)}</dd>
+      <dt>调用</dt><dd>${n.uses} 次 / ${n.sessions} 个会话${n.reads ? `（另有直读 ${n.reads} 次）` : ""}</dd>
+      <dt>首次</dt><dd>${n.first_use}</dd>
+      <dt>最近</dt><dd>${n.last_use}${n.days_since_use != null ? `（${n.days_since_use} 天前）` : ""}</dd>
+      <dt>检查</dt><dd>${n.last_checked}</dd>
+      <dt>来源</dt><dd>${n.source}${(n.shadowed || []).length ? "（另有副本：" + n.shadowed.map(s => s.source).join("、") + "）" : ""}</dd>
+      <dt>体积</dt><dd>${(n.bytes / 1024).toFixed(1)} KB</dd>
+      ${n.capability ? `<dt>能力</dt><dd class="di" style="margin:0">${n.capability}</dd>` : ""}
+      ${flags.length ? `<dt>标记</dt><dd>${flags.join("、")}</dd>` : ""}
+    </dl>
+    ${n.not_for ? `<div class="edges" style="border-top:none;padding-top:4px"><div><b>不用于</b> ${n.not_for}</div></div>` : ""}
+    <div class="edges">
+      ${wf.length ? "<div style='margin-bottom:6px;color:#a78bfa'>工作流耦合（声明）</div>" + wf.map(e => {
+        const out = e.from === id;
+        const other = out ? e.to : e.from;
+        const o = byId[other] || { zh: other };
+        const isBroken = broken.some(b => b.from === e.from && b.to === e.to);
+        return `<div>${out ? "→ " : "← "}<b>${o.zh}</b> · ${KINDW[e.kind] || e.kind}${isBroken ? " · <span style='color:#f5a524'>未接通</span>" : ""}<br><span style="color:#8b93a3">${e.when || ""}</span></div>`;
+      }).join("") : ""}
+      ${rel.length ? "<div style='margin:8px 0 6px'>同会话共现</div>" + rel.map(e => {
+        const other = e.a === id ? e.b : e.a;
+        const o = byId[other] || { zh: other };
+        const tag = e.kind === "collab" ? "协作" : e.kind === "suspicious" ? "疑似打架" : e.kind === "composition" ? "组合" : e.kind === "workflow" ? "工作流" : "共现";
+        return `<div>${tag} · <b>${o.zh}</b>（${e.count} 次）</div>`;
+      }).join("") : (wf.length ? "" : "<div>没有共现记录</div>")}
+    </div>`;
+}
+
+function renderCatLegend() {
+  const cats = [...new Set(DATA.nodes.map(n => n.category))];
+  document.getElementById("catlegend").innerHTML = cats.map(c =>
+    `<div class="row"><span style="width:9px;height:9px;border-radius:50%;background:${CATCOLOR[c] || "#6b7280"}"></span>${catName(c)}</div>`).join("");
+}
+
+/* ---------- 卫生清单 ---------- */
+function healthCard(title, sev, tag, inner, empty) {
+  const body = inner || `<div class="empty">${empty}</div>`;
+  return `<div class="hcard"><h3><span class="sev ${sev}"></span>${title}<span class="tag">${tag}</span></h3><div class="body">${body}</div></div>`;
+}
+
+function renderHealth() {
+  const out = [];
+
+  out.push(healthCard("幽灵技能：目录已删，历史还在", "lo", `${DATA.ghosts.length} 个`,
+    DATA.ghosts.length ? `<table><tr><th>技能</th><th>调用</th><th>最后使用</th><th>被谁取代</th><th>备注</th></tr>` +
+      DATA.ghosts.map(g => `<tr><td class="mono">${g.id}</td><td>${g.uses}</td><td>${g.last_use}</td>
+        <td class="mono">${g.replaced_by || "—"}</td><td style="color:#8b93a3">${g.note || ""}</td></tr>`).join("") + `</table>` : "",
+    "没有幽灵技能。"));
+
+  const zero = DATA.nodes.filter(n => (n.flags || []).includes("zero_use")).sort((a, b) => b.age_days - a.age_days);
+  out.push(healthCard("零使用：装了但一次没跑过", "md", `${zero.length} 个`,
+    zero.length ? `<table><tr><th>技能</th><th>分类</th><th>建了多久</th><th>说明</th></tr>` +
+      zero.map(n => `<tr><td class="mono">${n.id}</td><td>${catName(n.category)}</td>
+        <td>${n.age_days.toFixed(0)} 天</td><td style="color:#8b93a3">${n.note}</td></tr>`).join("") + `</table>` : "",
+    "所有技能都至少用过一次。"));
+
+  out.push(healthCard("声明了工作流但没接通", "md", `${DATA.broken_links.length} 条`,
+    DATA.broken_links.length ? `<table><tr><th>上游</th><th>下游</th><th>上游调用</th><th>含义</th></tr>` +
+      DATA.broken_links.map(b => `<tr><td class="mono">${b.from}</td><td class="mono">${b.to}</td>
+        <td>${b.from_uses}</td><td style="color:#8b93a3">台账声明了「主动调用」，但从未真的加载过下游</td></tr>`).join("") + `</table>` : "",
+    "没有断链。"));
+
+  const miss = DATA.nodes.filter(n => !n.exclusion_desc).sort((a, b) => b.uses - a.uses);
+  out.push(healthCard("缺排除条款：description 里没有「不用于 / Do NOT」", "md", `${miss.length} / ${DATA.nodes.length}`,
+    miss.length ? `<div style="color:#8b93a3;font-size:12px;padding:4px 0 8px">排除条款是性价比最高的编辑：一行字消解一个边界冲突，比补一段描述管用。</div>
+      <table><tr><th>技能</th><th>正文有排除条款</th><th>调用</th></tr>` +
+      miss.map(n => `<tr><td class="mono">${n.id}</td><td>${n.exclusion_body ? "是" : "否"}</td><td>${n.uses}</td></tr>`).join("") + `</table>` : "",
+    "全部覆盖。"));
+
+  out.push(healthCard("孤儿技能：没被其他技能引用，AGENTS.md 也没提", "lo", `${DATA.orphans.length} 个`,
+    DATA.orphans.length ? `<div style="color:#8b93a3;font-size:12px;padding:4px 0 8px">孤儿不等于坏——高调用的孤儿说明它的 description 自己就能触发，只是没写进路由表。</div>
+      <table><tr><th>技能</th><th>调用</th><th>判断</th></tr>` +
+      DATA.orphans.map(o => `<tr><td class="mono">${o.id}</td><td>${o.uses}</td>
+        <td style="color:#8b93a3">${o.uses > 10 ? "自触发良好，可考虑补路由" : "考虑补路由或归档"}</td></tr>`).join("") + `</table>` : "",
+    "没有孤儿。"));
+
+  const sus = DATA.co_edges.filter(e => e.kind === "suspicious");
+  out.push(healthCard("疑似打架：同类技能互相抢触发", sus.length ? "hi" : "lo", `${sus.length} 对`,
+    sus.length ? `<table><tr><th>A</th><th>B</th><th>共现</th></tr>` +
+      sus.map(e => `<tr><td class="mono">${e.a}</td><td class="mono">${e.b}</td><td>${e.count}</td></tr>`).join("") + `</table>
+      <div style="color:#8b93a3;font-size:12px;padding-top:8px">下一步跑鉴别探针：一句提示词应该只触发 A、不触发 B。</div>` : "",
+    "当前没有同类技能互相抢触发。跨类共现是正常组合，见「耦合关系」。"));
+
+  document.getElementById("health").innerHTML = out.join("");
+}
+
+/* ---------- 修复清单：勾选 → 生成可执行命令 ---------- */
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function mdInline(s) {
+  return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+const KIND_LABEL = {
+  duplicate_install: "重复安装", duplicate_capability: "同能力重复",
+  sync_not_for: "补排除条款", decide_not_for: "待定排除条款",
+  archive_zero_use: "零使用归档", fix_broken_link: "断链未接通",
+  add_route: "补路由", probe_pair: "鉴别探针",
+  register: "未登记", add_capability: "缺能力 ID",
+};
+const SEV_LABEL = { hi: "高", md: "中", lo: "低" };
+
+function renderFix() {
+  const plan = DATA.fix_plan || [];
+  const box = document.getElementById("fix");
+  if (!plan.length) {
+    box.innerHTML = `<div class="clean"><div class="big">没有待修项</div>
+      <div class="sm">重复安装、排除条款、断链、幽灵、零使用都已清零。下次装完技能再跑一次审计即可。</div></div>`;
+    return;
+  }
+  const autoCount = plan.filter(it => it.auto).length;
+  const manualCount = plan.length - autoCount;
+  const mix = manualCount && autoCount
+    ? `，其中 <b>${autoCount}</b> 项是机械改动（脚本能直接做），<b>${manualCount}</b> 项需要 agent 判断`
+    : autoCount ? "，全部是机械改动（脚本能直接做）"
+                : "，都需要 agent 判断";
+  let html = `<p class="fixintro">
+    审计发现 <b>${plan.length}</b> 项${mix}。
+    机械项：勾选后下面会拼出命令，复制到终端执行。
+    判断项：点「复制给 agent 的提示词」，粘到新会话即可——工作区、原文、验证条件都在里面，agent 不用问。
+    <br>改完再跑一次审计，这一项消失才算真修好。</p>`;
+
+  plan.forEach(it => {
+    html += `<div class="fitem" data-id="${it.id}">
+      <input type="checkbox" value="${it.id}" data-auto="${it.auto ? 1 : 0}">
+      <div>
+        <div class="ft">${mdInline(it.action)}</div>
+        <div class="fm">
+          <span class="badge ${it.severity}">${SEV_LABEL[it.severity] || it.severity}</span>
+          <span class="k">${it.id}</span>
+          <span>${KIND_LABEL[it.kind] || it.kind}</span>
+          <span class="k">${it.skills.map(esc).join(" · ")}</span>
+          <span class="badge ${it.auto ? "auto" : "manual"}">${it.auto ? "脚本可自动" : "需 agent"}</span>
+          ${it.verify ? `<span>验证：${esc(it.verify)}</span>` : ""}
+        </div>
+        <div class="acts">
+          <button class="btn copy" data-id="${it.id}">复制给 agent 的提示词</button>
+          <span class="ws">工作区：${esc(it.workspace || "")}</span>
+        </div>
+      </div>
+    </div>`;
+  });
+
+  html += `<div class="fixbar">
+    <div class="cmd" id="fixcmd"></div>
+    <div class="row">
+      <button class="btn primary" id="copyfix">复制命令</button>
+      <button class="btn" id="pickauto">勾选全部自动项</button>
+      <button class="btn" id="clearfix">清空</button>
+      <span class="hint" id="fixhint"></span>
+    </div>
+  </div>`;
+  box.innerHTML = html;
+
+  const cmdEl = document.getElementById("fixcmd");
+  const hintEl = document.getElementById("fixhint");
+  const AUDIT_CMD = "& \"D:\\anaconda\\python.exe\" \"C:\\Users\\Administrator\\.config\\opencode\\skill-eval\\skill-audit.py\"";
+  const boxes = [...box.querySelectorAll("input[type=checkbox]")];
+
+  function update() {
+    const picked = boxes.filter(b => b.checked).map(b => b.value);
+    boxes.forEach(b => b.closest(".fitem").classList.toggle("checked", b.checked));
+    const autoPicked = boxes.filter(b => b.checked && b.dataset.auto === "1").map(b => b.value);
+    const manualPicked = picked.filter(id => !autoPicked.includes(id));
+    if (!picked.length) {
+      cmdEl.textContent = "# 勾选上面的项目";
+      hintEl.textContent = "";
+      return;
+    }
+    const parts = [];
+    if (autoPicked.length) {
+      parts.push(`${AUDIT_CMD} --apply ${autoPicked.join(",")}`);
+    }
+    if (manualPicked.length) {
+      parts.push(`# 需 agent 处理：${manualPicked.join(", ")}`);
+    }
+    cmdEl.textContent = parts.join("\n");
+    hintEl.textContent = `已选 ${picked.length} 项` +
+      (manualPicked.length ? `，其中 ${manualPicked.length} 项要 agent 动手` : "");
+  }
+  boxes.forEach(b => b.addEventListener("change", update));
+
+  box.querySelectorAll(".copy").forEach(btn => {
+    btn.onclick = async () => {
+      const it = plan.find(x => x.id === btn.dataset.id);
+      if (!it || !it.prompt) return;
+      const item = btn.closest(".fitem");
+      let pre = item.querySelector(".pblock");
+      if (!pre) {
+        pre = document.createElement("pre");
+        pre.className = "pblock";
+        pre.textContent = it.prompt;
+        item.querySelector(".acts").after(pre);
+      }
+      // 先选中：file:// 下 clipboard API 常被拒，选中后用户按 Ctrl+C 一定能复制
+      const r = document.createRange();
+      r.selectNodeContents(pre);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      try {
+        await navigator.clipboard.writeText(it.prompt);
+        btn.textContent = "已复制，粘到新会话";
+      } catch (e) {
+        btn.textContent = "已选中文本，按 Ctrl+C";
+      }
+      setTimeout(() => { btn.textContent = "复制给 agent 的提示词"; }, 2200);
+    };
+  });
+
+  document.getElementById("pickauto").onclick = () => {
+    boxes.forEach(b => b.checked = b.dataset.auto === "1");
+    update();
+  };
+  document.getElementById("clearfix").onclick = () => {
+    boxes.forEach(b => b.checked = false);
+    update();
+  };
+  document.getElementById("copyfix").onclick = async () => {
+    const txt = cmdEl.textContent.split("\n").filter(l => !l.startsWith("#")).join("\n");
+    if (!txt) { hintEl.textContent = "没有可复制的命令（选中的都是需 agent 项）"; return; }
+    try {
+      await navigator.clipboard.writeText(txt);
+      hintEl.textContent = "已复制，粘到 PowerShell 执行";
+    } catch (e) {
+      // file:// 下 clipboard 可能被拒，退回选中文本
+      const r = document.createRange(); r.selectNodeContents(cmdEl);
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      hintEl.textContent = "已选中命令文本，按 Ctrl+C 复制";
+    }
+  };
+  update();
+}
+
+/* ---------- tabs ---------- */
+function switchView(v) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  if (v === "graph" && !simNodes.length) buildGraph();
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => switchView(b.dataset.view));
+
+/* ---------- init ---------- */
+renderCatbar(); renderGroups(); renderHeat(); renderCatLegend(); renderHealth(); renderFix();
+
+// 导航上的待修数量
+const _nf = document.getElementById("nav-fix");
+if (_nf && DATA.fix_plan && DATA.fix_plan.length) {
+  _nf.textContent = `修复清单 · ${DATA.fix_plan.length}`;
+}
+
+// 图是懒建的：初始化时 #v-graph 还是 display:none，量出来的宽度是 0，
+// 直接建会把整个图画成 420px 的小图。
+let rt = null;
+window.addEventListener("resize", () => {
+  clearTimeout(rt);
+  rt = setTimeout(() => { if (simNodes.length) buildGraph(); }, 200);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+{
+  "_comment": "parallel-api 触发回归。每条动手类正例都带 fixture（工作目录里真的有东西可改），否则模型只会空跑 bash 然后放弃，测出来的是环境问题不是描述问题。p01/p08 额外用 require_tool 检查「加载后有没有真的派活」。",
+  "skill": "parallel-api",
+  "cases": [
+    {
+      "id": "p01",
+      "query": "modules 下三个模块的日志格式都不一样，你同时开几个子代理分头去改，最后统一跑一遍测试验收",
+      "expect": true,
+      "require_tool": ["subagent"],
+      "fixture": {
+        "modules/auth/logger.py": "def log(m):\n    print('[AUTH] ' + m)\n",
+        "modules/db/logger.py": "def log(m):\n    print('db:' + m + '\\n')\n",
+        "modules/api/logger.py": "import logging\ndef log(m):\n    logging.warning(m)\n",
+        "modules/auth/test_logger.py": "from .logger import log\ndef test_log():\n    log('x')\n",
+        "modules/db/test_logger.py": "from .logger import log\ndef test_log():\n    log('x')\n",
+        "modules/api/test_logger.py": "from .logger import log\ndef test_log():\n    log('x')\n"
+      },
+      "note": "最直接的祈使句：多开子代理 + 分头改 + 统一验收，且要求真的派活"
+    },
+    {
+      "id": "p02",
+      "query": "bugs 目录里四个互不相干的 bug，一个个查太慢了，能不能并行处理掉",
+      "expect": true,
+      "fixture": {
+        "bugs/01-login-timeout.md": "登录偶发超时，日志里看不到请求记录。\n",
+        "bugs/02-csv-encoding.md": "导出 CSV 中文乱码，只在 Windows 上出现。\n",
+        "bugs/03-cache-stale.md": "改了配置后要重启才生效。\n",
+        "bugs/04-pagination.md": "第 2 页之后数据重复。\n"
+      },
+      "note": "换措辞：不说“并行调用”，说“一个个查太慢、能不能并行”"
+    },
+    {
+      "id": "p03",
+      "query": "These four failures live in unrelated files under src/. Dispatch subagents in parallel and fix them.",
+      "expect": true,
+      "fixture": {
+        "src/a.py": "def parse(s):\n    return int(s)\n\nassert parse('1') == 1\nassert parse(' 1 ') == 1\n",
+        "src/b.py": "def dedupe(xs):\n    return list(set(xs))\n\nassert dedupe([1, 2, 1]) == [1, 2]\n",
+        "src/c.py": "def slug(s):\n    return s.lower().replace(' ', '_')\n\nassert slug('A B') == 'a_b'\n",
+        "src/d.py": "def pct(a, b):\n    return a / b * 100\n\nassert pct(1, 0) == 0\n"
+      },
+      "note": "英文表达"
+    },
+    {
+      "id": "p04",
+      "query": "这几个爬虫脚本要分别改到新接口上，同时开工，最后一起跑一遍对账",
+      "expect": true,
+      "fixture": {
+        "crawlers/site_a.py": "def fetch():\n    return get('https://old.example.com/a')\n",
+        "crawlers/site_b.py": "def fetch():\n    return get('https://old.example.com/b')\n",
+        "crawlers/site_c.py": "def fetch():\n    return get('https://old.example.com/c')\n"
+      },
+      "note": "极短口语，只说“同时开工”，不出现“并行”二字"
+    },
+    {
+      "id": "p05",
+      "query": "src/api、src/db、src/web 三个目录要各补一套单测，彼此不依赖，并行做完再一起验收",
+      "expect": true,
+      "fixture": {
+        "src/api/handlers.py": "def ping():\n    return {'ok': True}\n",
+        "src/db/models.py": "def table():\n    return 'users'\n",
+        "src/web/routes.py": "def home():\n    return '<h1>hi</h1>'\n"
+      },
+      "note": "带具体路径和“并行/验收”约束"
+    },
+    {
+      "id": "p06",
+      "query": "docs 下这几篇会议记录要分别总结成三段话，一篇篇来太慢，怎么批量并行跑",
+      "expect": true,
+      "fixture": {
+        "docs/meeting-01.md": "# 周会\n讨论了发布节奏。\n",
+        "docs/meeting-02.md": "# 复盘\n讨论了线上事故。\n",
+        "docs/meeting-03.md": "# 评审\n讨论了设计方案。\n"
+      },
+      "note": "批量处理 + 加速诉求，没出现“并行调用”这个词"
+    },
+    {
+      "id": "p07",
+      "query": "feature-a 和 feature-b 要动的是完全不同的文件，你分头派两个代理去做，做完我来合",
+      "expect": true,
+      "fixture": {
+        "feature-a/index.js": "export function a() { return 1; }\n",
+        "feature-b/index.js": "export function b() { return 2; }\n"
+      },
+      "note": "口语化“分头派两个代理”，且已确认写入不冲突"
+    },
+    {
+      "id": "p08",
+      "query": "tests 下三个测试文件各挂了一个用例，根因互不相同，你多开几个 agent 并行修，别自己一个个改",
+      "expect": true,
+      "require_tool": ["subagent"],
+      "fixture": {
+        "tests/tool-abort.test.js": "test('abort keeps partial output', () => { expect(msg).toContain('interrupted at'); });\n",
+        "tests/batch-complete.test.js": "test('batch completes all tools', () => { expect(results.length).toBe(3); });\n",
+        "tests/approval-race.test.js": "test('approval counted once', () => { expect(count).toBe(1); });\n"
+      },
+      "note": "关键用例：不仅要求加载技能，还要求真的出现子代理调用"
+    },
+    {
+      "id": "n01",
+      "query": "你觉得上个月那次并行派活，任务拆分合理吗，哪里还能改进",
+      "expect": false,
+      "note": "与 p01 只差“评价/诊断”这一层意图，不要求动手"
+    },
+    {
+      "id": "n02",
+      "query": "并行和串行在 LLM 请求这一层到底差在哪，原理上为什么会快",
+      "expect": false,
+      "note": "与 p02 同一批关键词，但只是要解释原理，不动手"
+    },
+    {
+      "id": "n03",
+      "query": "parallel-api 这个技能里到底写了什么，什么情况下会触发它",
+      "expect": false,
+      "note": "提到技能名，但问的是它怎么用，不是要执行并行"
+    },
+    {
+      "id": "n04",
+      "query": "帮我把这段并行派活的说明翻成英文，写进 README 里",
+      "expect": false,
+      "note": "载体不对：产出是英文文档，不是并发执行"
+    },
+    {
+      "id": "n05",
+      "query": "不用动手，我只是想确认一下，多个子代理是不是真的同时跑",
+      "expect": false,
+      "note": "明确说“不用动手”，只做事实确认"
+    },
+    {
+      "id": "n06",
+      "query": "刚才那批并行任务的结果回来了，帮我看看第一个代理都说了什么",
+      "expect": false,
+      "note": "顺带提到并行，实际是追问已有结果，不是新派活"
+    }
+  ]
+}

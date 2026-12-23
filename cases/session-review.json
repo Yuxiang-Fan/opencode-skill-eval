@@ -1,0 +1,89 @@
+{
+  "skill": "session-review",
+  "cases": [
+    {
+      "id": "p01",
+      "expect": true,
+      "note": "这是最直接的祈使句，明确要求对另一个会话做复盘并追问效果差的原因。",
+      "query": "帮我复盘一下昨天那个自动重构的 opencode 会话，看看它为什么效果不好"
+    },
+    {
+      "id": "p02",
+      "expect": true,
+      "note": "换了一种措辞，但意图仍是调取历史会话并诊断其绕路原因。",
+      "query": "看看之前那个 agent 会话到底哪里出了问题，它为什么绕了这么久"
+    },
+    {
+      "id": "p03",
+      "expect": true,
+      "note": "英文触发词 review session 加上失败原因追问，符合技能英文触发条件。",
+      "query": "Please review my last opencode session and explain why the agent kept looping."
+    },
+    {
+      "id": "p04",
+      "expect": true,
+      "note": "很短的日常说法，核心动词仍是复盘具体历史会话。",
+      "query": "麻烦帮我复盘下上次那个一直报错的构建会话"
+    },
+    {
+      "id": "p05",
+      "expect": true,
+      "note": "带会话 ID 和具体文件路径，属于典型的定向复盘请求。",
+      "query": "复盘 ses_9f2c7a 那个会话，重点看它为什么反复改 AGENTS.md"
+    },
+    {
+      "id": "p06",
+      "expect": true,
+      "note": "包含“审一下这个会话”和“为什么没考虑”，直接命中技能触发语。",
+      "query": "审一下这个会话，我想知道它为什么没考虑缓存失效的情况"
+    },
+    {
+      "id": "p07",
+      "expect": true,
+      "note": "明确要求分析其他 agent 的交互记录，属于技能覆盖的会话复盘场景。",
+      "query": "分析一下其他 agent 的交互内容，找出它偏离任务的那几步"
+    },
+    {
+      "id": "p08",
+      "expect": true,
+      "note": "使用英文触发词 post-mortem，并指定要审的失败会话。",
+      "query": "帮我做一次 post-mortem，看看那个部署会话为什么最后失败"
+    },
+    {
+      "id": "n01",
+      "expect": false,
+      "note": "它和第一条正例只差在把“帮我复盘”换成了“评价复盘结论”，意图是评价而非动手复盘。",
+      "query": "你觉得上次那个会话的复盘结论靠谱吗，审查员是不是漏了关键步骤"
+    },
+    {
+      "id": "n02",
+      "expect": false,
+      "note": "它和英文正例只差在把“please review”换成了“一般怎么做”，要的是方法建议而非执行。",
+      "query": "session review 一般怎么做才有效，有哪些常见坑需要避开？"
+    },
+    {
+      "id": "n03",
+      "expect": false,
+      "note": "它和“用 session-review 复盘”只差在把执行换成“这个技能怎么用”，问的是用法说明。",
+      "query": "session-review 这个技能怎么用，需要先准备哪些参数？"
+    },
+    {
+      "id": "n04",
+      "expect": false,
+      "note": "它和第一条正例只差在输出要求变成英文正式报告，语言和载体都不符合本技能范围。",
+      "query": "帮我把这次会话复盘写成一份英文事故报告，越正式越好"
+    },
+    {
+      "id": "n05",
+      "expect": false,
+      "note": "它和第一条正例只差在加了“不用改，只是想问”，明确只要信息不要执行。",
+      "query": "不用改任何东西，我就是想问问会话复盘一般能发现哪些问题"
+    },
+    {
+      "id": "n06",
+      "expect": false,
+      "note": "它和第二条正例只差在把“看看这个会话”换成“看了一篇博客”，只是闲聊相关话题。",
+      "query": "昨天看了一篇讲 agent 失败复盘的博客，作者观点挺有意思的"
+    }
+  ]
+}

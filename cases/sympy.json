@@ -1,0 +1,89 @@
+{
+  "skill": "sympy",
+  "cases": [
+    {
+      "id": "p01",
+      "expect": true,
+      "note": "直接祈使句，明确要求符号精确解，正是技能的核心用途。",
+      "query": "帮我用 sympy 把这个三元方程组解出来，要精确符号解，不要小数近似"
+    },
+    {
+      "id": "p02",
+      "expect": true,
+      "note": "换措辞表达「要精确符号结果」，未提 sympy 但意图完全匹配。",
+      "query": "这个含参数 a 的定积分我想保留 π 和根号形式，别给我浮点结果"
+    },
+    {
+      "id": "p03",
+      "expect": true,
+      "note": "英文请求，符号特征值加 LaTeX 输出，双重命中技能能力。",
+      "query": "Compute the exact symbolic eigenvalues of this matrix and export the result as LaTeX."
+    },
+    {
+      "id": "p04",
+      "expect": true,
+      "note": "极短祈使句，符号求导与精确表达式直接触发。",
+      "query": "用 sympy 符号求导，结果要精确表达式"
+    },
+    {
+      "id": "p05",
+      "expect": true,
+      "note": "带具体文件路径和 lambdify/C 代码参数，属于代码生成能力。",
+      "query": "跑 D:\\proj\\kinematics.py，把里头的表达式 lambdify 成 C 代码输出"
+    },
+    {
+      "id": "p06",
+      "expect": true,
+      "note": "符号线性代数加方程求解，明确是符号矩阵而非数值。",
+      "query": "A 是含参数 k 的 3×3 符号矩阵，帮我解 AX=b 并化简"
+    },
+    {
+      "id": "p07",
+      "expect": true,
+      "note": "表达式化简加 LaTeX 输出，是技能列出的能力。",
+      "query": "把这两个长表达式化简到最简，再转成 LaTeX 公式贴进论文"
+    },
+    {
+      "id": "p08",
+      "expect": true,
+      "note": "符号 ODE 求解并代入初值，属于方程求解能力。",
+      "query": "二阶常微分方程 y''+y=0 用 sympy 求通解，再代入初值"
+    },
+    {
+      "id": "n01",
+      "expect": false,
+      "note": "同一类计算任务但明确要数值近似，应走 NumPy/SciPy 而非本技能。",
+      "query": "这个积分直接用 scipy 数值积一下就行，精度到 1e-6 够了"
+    },
+    {
+      "id": "n02",
+      "expect": false,
+      "note": "在讨论该领域概念而非要求执行符号运算。",
+      "query": "符号计算和数值计算在精度和速度上到底差在哪，值得写进综述吗"
+    },
+    {
+      "id": "n03",
+      "expect": false,
+      "note": "普通闲聊，只是提到符号推导，没有执行请求。",
+      "query": "我数学基础一般，看到符号推导和矩阵就头大，先歇会儿"
+    },
+    {
+      "id": "n04",
+      "expect": false,
+      "note": "询问技能本身的触发规则，属于元讨论，不应加载技能。",
+      "query": "sympy 这个技能什么时候触发？和 numpy 那个技能怎么区分开"
+    },
+    {
+      "id": "n05",
+      "expect": false,
+      "note": "去掉符号计算意图的代码重构任务，实际是改用数值库。",
+      "query": "把脚本里 sympy 的 import 删了，换成 numpy 浮点实现，跑快点"
+    },
+    {
+      "id": "n06",
+      "expect": false,
+      "note": "要求解释两者区别并写文档，是知识讲解而非符号求解。",
+      "query": "sympy.solve 和 scipy.optimize.fsolve 有啥区别，帮我写段说明文档"
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "skill": "conductor",
+  "note": "gen 生成后人工增删：补 2 条自判正例、3 条不该接的反面；删掉与 parallel-api 重叠的模糊题",
+  "cases": [
+    {
+      "id": "p01",
+      "expect": true,
+      "note": "最直接的点名：主策划 + 拆分 + 并行",
+      "query": "由你作为主策划，把这个项目的重构任务拆开，分给几个子代理并行做。"
+    },
+    {
+      "id": "p02",
+      "expect": true,
+      "note": "口语换措辞：看着拆 + 多开几个 agent",
+      "query": "这次任务太大我一个人搞不定，你看着拆成几块，多开几个 agent 一起做。"
+    },
+    {
+      "id": "p03",
+      "expect": true,
+      "note": "英文触发：orchestrate + division of labor",
+      "query": "Orchestrate this refactor: split the work across agents and you decide the division of labor."
+    },
+    {
+      "id": "p04",
+      "expect": true,
+      "note": "极短祈使句：指挥多个 agent + 自行分工",
+      "query": "你来指挥多个 agent，自行分工，把这批活派下去。"
+    },
+    {
+      "id": "p05",
+      "expect": true,
+      "note": "多模块按产物切分，明确并行",
+      "query": "把 src/api、src/db、docs 三个模块的接口改造拆给三个子代理并行做。"
+    },
+    {
+      "id": "p06",
+      "expect": true,
+      "note": "统领子代理 + 逐个汇报",
+      "query": "我要重构 auth 和 billing 两个服务，你统领子代理分头改，改完逐个汇报。"
+    },
+    {
+      "id": "p07",
+      "expect": true,
+      "note": "三块独立产物 + 主策划验收",
+      "query": "这个数据分析项目有清洗、建模、出图三块，你安排几个 agent 并行，最后你来验收。"
+    },
+    {
+      "id": "p08",
+      "expect": true,
+      "note": "要求同一条消息并发派活，按产物切",
+      "query": "别一个个来，同一条消息里并发派活，把前端、后端和测试分给不同 agent。"
+    },
+    {
+      "id": "p09",
+      "expect": true,
+      "note": "自判入口：没提主策划，但三块独立交付物且有时限",
+      "query": "这个课题要写文献综述、做数据分析和出图，下周五交，你安排一下。"
+    },
+    {
+      "id": "p10",
+      "expect": true,
+      "note": "自判入口：大件拆块同时写，最后统稿",
+      "query": "把这本 30 页的标书拆成几块同时写，最后你来统稿。"
+    },
+    {
+      "id": "n01",
+      "expect": false,
+      "note": "评估已有方案，不是重新分工",
+      "query": "你当主策划那次的重构拆分方案，帮我评估一下合不合理。"
+    },
+    {
+      "id": "n02",
+      "expect": false,
+      "note": "问方法论，要建议不要执行",
+      "query": "多开几个 agent 并行的时候，按文件切还是按模块切更好？给点建议。"
+    },
+    {
+      "id": "n03",
+      "expect": false,
+      "note": "问技能本身怎么用，属元讨论",
+      "query": "conductor 技能怎么用？它拆任务的时候一般要注意什么？"
+    },
+    {
+      "id": "n04",
+      "expect": false,
+      "note": "普通代码注释任务，无分工",
+      "query": "给这几个模块的代码补上英文注释，说明各自负责什么。"
+    },
+    {
+      "id": "n05",
+      "expect": false,
+      "note": "明确说不动手，只是咨询",
+      "query": "先别动手，我只是想问问这种大任务一般怎么拆给多个 agent。"
+    },
+    {
+      "id": "n06",
+      "expect": false,
+      "note": "顺带提及的闲聊",
+      "query": "昨天看别人多开几个 agent 并行干活，你觉得这套路靠谱吗？"
+    },
+    {
+      "id": "n07",
+      "expect": false,
+      "note": "单步小任务，分工只会更慢",
+      "query": "帮我把这段文字里的两个错别字改一下。"
+    },
+    {
+      "id": "n08",
+      "expect": false,
+      "note": "严格串行链路，B 依赖 A 的输出",
+      "query": "先跑脚本生成数据，再用生成的数据画图，两步有先后，帮我做完。"
+    },
+    {
+      "id": "n09",
+      "expect": false,
+      "note": "用户明确禁止开子代理",
+      "query": "别开子代理，你自己一步一步把这个 bug 修掉。"
+    }
+  ]
+}

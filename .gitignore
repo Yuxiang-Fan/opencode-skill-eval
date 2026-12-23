@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+
+# 运行时生成的状态 / 报告（各人本机不同，不入库）
+backups/
+archive/
+reports/
+checklog.jsonl
+gaps.jsonl
+skill-firstseen.json
+fix-plan.md
+skill-graph.json
+skill-panel.html
+*.log
+results-*.json
+smoke-results.json
+
+# 编辑器
+.vscode/
+.idea/

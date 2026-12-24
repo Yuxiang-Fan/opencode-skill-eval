@@ -99,7 +99,7 @@ python skillcheck.py run "$HOME\.config\opencode\skills\sympy" --harness qwenwor
 
 - opencode：依次找 `OPENCODE_BIN`、`PATH` 和 npm 全局安装目录。
 - Codex：依次找 `CODEX_BIN`、`PATH` 和 `%LOCALAPPDATA%\OpenAI\Codex\bin\<hash>\codex.exe`。每次运行用临时 `CODEX_HOME`，里面只放被测技能、联动技能和一份 `~/.codex/config.toml` 副本。
-- 千问办公：依次找 `QODERCLICN_BIN`、`PATH` 和 `D:\Qwen\QwenWorkCN\*\resources\bin\qoderclicn.exe`。`qoderclicn` 没有挂载技能目录的参数，只能用全局已装技能，而且需要先 `qoderclicn login`。没登录时用例会记为链路错误，不会当成通过。
+- 千问办公：依次找 `QODERCLICN_BIN`、`PATH` 和 `D:\Qwen\QwenWorkCN\*\resources\bin\qoderclicn.exe`。`qoderclicn` 没有挂载技能目录的参数，只能用全局已装技能，而且需要单独 `qoderclicn login`（和桌面端的登录不通用）。没登录或账号没有可用模型时，用例会记为链路错误，不会当成通过。
 
 ## 修复流程
 
@@ -129,7 +129,7 @@ python skill-audit.py --check-install 图表      # 准备装新技能前先查�
 ## 局限
 
 - 只在 Windows + Python 3.11 上测过。脚本是纯 Python，macOS 和 Linux 上应该能跑，但我没试过。
-- 千问办公支持是实验性的。本机 `qoderclicn` 没登录，只验证到 CLI 调用和错误解析；用量解析读的本地数据库也是空的，还没见过真实的千问办公会话日志。
+- 千问办公支持是实验性的。本机 `qoderclicn` 能登录，但账号没有可用模型（`qoderclicn --list-models` 为空，发请求报 500「No models are available in the current catalog」），只验证到 CLI 调用和错误解析；用量解析读的本地数据库也是空的，还没见过真实的千问办公会话日志。
 - Codex 插件技能只做只读盘点：会列出和计数，但不登记、不检查排除条款、不自动归档。读压缩的 `.jsonl.zst` 需要 `zstandard`，没装时这些日志会被跳过，并在 harness 摘要里报错。
 - Codex 触发测试用临时 `CODEX_HOME` 加 `-s workspace-write`。Windows 上默认只读沙箱启动 `exec_command` 会报 `orchestrator_helper_exit_nonzero`。共享的 `~/.agents/skills` 仍然可见，因为 Codex 会全局扫描它。
 - 面板和生成的报告是中文的。

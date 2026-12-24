@@ -349,7 +349,7 @@ description 来自 config 那份，`~/.agents/skills` 里的同名副本被遮�
 
 - `validate` 按所选 harness 的扫描目录判断"模型看不看得到"；`--harness codex` 接受 `~/.codex/plugins/cache` 下的插件技能。
 - `run --harness codex`：临时 `CODEX_HOME` 里只放被测技能和联动技能，复制 `~/.codex/config.toml` 等配置，默认用配置里的模型；`-s workspace-write`（Windows 上默认只读沙箱的 unified exec helper 会报 `orchestrator_helper_exit_nonzero`，workspace-write 能正常读技能）。解析 `item.completed` 事件里的 `command_execution.command` 提取加载的技能，`agent_message` 作为文本输出。
-- `run --harness qwenwork`：调用千问办公自带的 `qoderclicn -p --output-format stream-json --no-session-persistence`。`qoderclicn` 没有挂载技能目录的参数，技能来自全局目录，隔离不了；未登录时返回 `{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}`，脚本把它记为链路错误（`invalid`），不当作"正确未触发"。
+- `run --harness qwenwork`：调用千问办公自带的 `qoderclicn -p --output-format stream-json --no-session-persistence`。`qoderclicn` 没有挂载技能目录的参数，技能来自全局目录，隔离不了。未登录时返回 `{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}`；已登录但账号无可用模型时返回 `{"type":"result","is_error":true,"errors":["Sorry, something went wrong..."],"error_code":500}`，日志里是 `No models are available in the current catalog`。脚本从 `result` 或 `errors[0]` 提取错误文本并带上 `error_code`，记为链路错误（`invalid`），不当作"正确未触发"。
 - 报告增加 `harness` 字段，回归对比只在同 harness、同模型之间比较；`checklog.jsonl` 也记 `harness`。
 
 ### 本机实测（2026-12-24）
@@ -357,7 +357,7 @@ description 来自 config 那份，`~/.agents/skills` 里的同名副本被遮�
 - 审计：88 个技能（用户管理 31），opencode 20 / Codex 48 / 千问办公 37；历史使用 1401 次（调用 795 + 直读 606），幽灵 12，零使用 54，待修项 12。
 - Codex 触发测试：`sympy` p04 单条，1/1 命中，13.9 秒，日志里读到 `skills\sympy\SKILL.md`。
 - opencode 触发测试：同一条用例 1/1 命中，27.4 秒。
-- 千问办公：`qoderclicn` 1.1.75 本机未登录，同一条用例在 3.3 秒内返回 `Not logged in · Please run /login`，报告标 `invalid`；只验证到 CLI 调用与错误解析，登录后的触发通路未实测。
+- 千问办公：`qoderclicn` 1.1.75 登录成功（账号 `nick9924376362`，`personal_professional_trial`），但账号没有可用模型：`--list-models` 返回 `no models available for your account`，同一条用例在 1.5 秒内返回 500「Sorry, something went wrong…」，报告标 `invalid`。登录后的触发通路仍未实测。`system init` 事件里能看到 CLI 实际加载的技能是 `~/.agents/skills` 里的共享技能（`data-visualization`、`docx`、`find-skills`），没看到 `~/.qwenworkcn/skills` 下的内置技能。
 
 ## 基线
 

@@ -99,7 +99,7 @@ Useful flags:
 
 - opencode: `OPENCODE_BIN`, `PATH`, or the global npm install.
 - Codex: `CODEX_BIN`, `PATH`, or `%LOCALAPPDATA%\OpenAI\Codex\bin\<hash>\codex.exe`. Each run gets a temporary `CODEX_HOME` containing only the skill under test, its partners, and a copy of your `~/.codex/config.toml`.
-- QwenWork: `QODERCLICN_BIN`, `PATH`, or `D:\Qwen\QwenWorkCN\*\resources\bin\qoderclicn.exe`. `qoderclicn` has no flag to mount a skill directory, so this runner uses the skills already installed globally and requires `qoderclicn login`. If it isn't logged in, the case is recorded as a chain error, not as a pass.
+- QwenWork: `QODERCLICN_BIN`, `PATH`, or `D:\Qwen\QwenWorkCN\*\resources\bin\qoderclicn.exe`. `qoderclicn` has no flag to mount a skill directory, so this runner uses the skills already installed globally and requires `qoderclicn login` (a separate login from the desktop app). If it isn't logged in, or the account has no models available, the case is recorded as a chain error, not as a pass.
 
 ## The fix loop
 
@@ -129,7 +129,7 @@ Design notes and the measured results behind these rules are in [docs/notes.md](
 ## Limitations
 
 - Tested on Windows with Python 3.11. The scripts are pure Python and should run on macOS/Linux, but I haven't tried.
-- QwenWork support is experimental. `qoderclicn` was not logged in on my machine, so the runner is verified only up to the CLI call and error parsing; its usage parser reads a local database that is empty here, so it has not seen a real QwenWork session log.
+- QwenWork support is experimental. `qoderclicn` login succeeds on my machine, but the account has no models available (`qoderclicn --list-models` is empty, prompts fail with a 500 "No models are available in the current catalog"), so the runner is verified only up to the CLI call and error parsing; its usage parser reads a local database that is empty here, so it has not seen a real QwenWork session log.
 - Codex plugin skills are read-only inventory: they are listed and counted, but not registered, checked for exclusion clauses, or archived. Reading compressed `.jsonl.zst` logs needs `zstandard`; without it those logs are skipped with an error in the harness summary.
 - Codex trigger tests run in a temporary `CODEX_HOME` with `-s workspace-write`. The Windows default read-only sandbox failed to start `exec_command` in my runs (`orchestrator_helper_exit_nonzero`). Shared `~/.agents/skills` stays visible because Codex scans it globally.
 - The panel and the generated reports are in Chinese.

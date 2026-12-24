@@ -373,7 +373,15 @@ def _qw_walk(obj, texts: list, tools: list, called: list, state: dict) -> None:
         t = str(obj.get("type") or "").lower()
         if t == "result":
             if obj.get("is_error"):
-                state["error"] = str(obj.get("result") or obj.get("error") or "qoderclicn error")[:500]
+                errs = obj.get("errors")
+                msg = obj.get("result") or obj.get("error")
+                if not msg and isinstance(errs, list) and errs:
+                    msg = errs[0]
+                if not msg:
+                    msg = "qoderclicn error"
+                if obj.get("error_code"):
+                    msg = f"{msg} (code {obj['error_code']})"
+                state["error"] = str(msg)[:500]
             elif isinstance(obj.get("result"), str) and obj["result"].strip():
                 state["result"] = obj["result"]
         if t in ("tool_use", "tool_call", "function_call"):
@@ -746,7 +754,8 @@ def cmd_run(args) -> int:
             print(f"\n{FAIL} {errs}/{total} 条用例链路报错——这是 harness 调用问题，不是技能问题。")
             if harness == "qwenwork":
                 print("   先单独验一次：qoderclicn -p --output-format json \"只回答两个字：可用\"")
-                print("   看到 Not logged in 就在千问办公里登录，或终端跑 qoderclicn login 后再测。")
+                print("   看到 Not logged in 就在终端跑 qoderclicn login 后再测。")
+                print("   已登录仍报 No models / Sorry, something went wrong，是账号没有可用模型（qoderclicn --list-models 为空），不是技能问题。")
             elif harness == "codex":
                 print("   先单独验一次：codex exec --json --skip-git-repo-check \"只回答两个字：可用\"")
                 print("   检查 ~/.codex/config.toml 的 model_provider / env_key 和对应 API key 环境变量。")

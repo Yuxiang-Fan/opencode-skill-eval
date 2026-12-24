@@ -28,9 +28,11 @@ import sys
 import time
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, BASE)
+import harness  # noqa: E402  多 harness 适配层（opencode / codex / qwenwork）
+
 HOME = os.path.expanduser("~")
-# 顺序即优先级：index 0 最高。实测 ~/.config/opencode/skills 覆盖 ~/.agents/skills
-# （同名时模型看到的是 config 那份的 description）。扫描时反过来，让高优先级最后覆盖。
+# 兼容旧代码：opencode 扫描目录的常量仍在，多 harness 发现统一走 harness.py
 SKILL_DIRS = [
     os.path.join(HOME, ".config", "opencode", "skills"),
     os.path.join(HOME, ".agents", "skills"),
@@ -109,107 +111,21 @@ def load_registry():
 
 
 def load_skills():
-    """低优先级先扫，高优先级后扫并覆盖 —— 这样 node 记录的是真正生效的那份。
+    """多 harness 发现技能，按 ID 合并（opencode 优先为生效副本）。
 
-    同名技能同时存在于两个目录时，被覆盖的那份记进 shadowed，
-    否则会出现「改了不生效、审计看错文件」的连环坑。
+    同 harness 内低优先级副本（如 opencode 的 config 覆盖 agents）记进 shadowed；
+    跨 harness 的同一技能记进 sources / harnesses，不算重复安装。
     """
-    skills, dups = {}, collections.defaultdict(list)
-    for d in reversed(SKILL_DIRS):          # 先 agents，后 config
-        if not os.path.isdir(d):
-            continue
-        tag = "config" if "config" in d else "agents"
-        for name in sorted(os.listdir(d)):
-            p = os.path.join(d, name, "SKILL.md")
-            if not os.path.isfile(p):
-                continue
-            text = read_text(p)
-            fm_name, desc, fm_match = parse_frontmatter(text)
-            dups[name].append((tag, p))
-            prev = skills.get(name)
-            shadowed = list(prev["shadowed"]) if prev else []
-            if prev:
-                shadowed.append({"source": prev["source"], "path": prev["path"]})
-            skills[name] = {
-                "id": name,
-                "source": tag,
-                "path": p,
-                "shadowed": shadowed,
-                "bytes": len(text.encode("utf-8")),
-                "mtime": os.path.getmtime(p),
-                "description": desc,
-                "desc_len": len(desc),
-                "exclusion_desc": has_exclusion(desc),
-                "exclusion_body": has_exclusion(text),
-                "body": text,
-                "has_fm": fm_match is not None,
-            }
-    dup_names = {k: [t for t, _ in v] for k, v in dups.items() if len(v) > 1}
-    return skills, dup_names
+    return harness.discover_skills()
 
 
 def load_usage():
-    """返回 (每个技能的调用统计, 共现, 每个技能被直接 read 的次数)。
+    """返回 (聚合用量, 共现, 分 harness 用量, harness 元信息)。
 
-    第三种统计很重要：agent 常常不走 `skill` 工具，而是直接 `read` SKILL.md。
-    内容一样进了上下文，但按调用次数统计会显示"零使用"——面板就在说谎。
+    「调用」是走 skill 工具的次数；「直读」是直接读 SKILL.md 的次数。
+    Codex 没有 skill 工具，读 SKILL.md 就是加载技能，因此记在直读里。
     """
-    if not os.path.isfile(DB):
-        return {}, collections.Counter(), collections.Counter()
-    con = sqlite3.connect("file:" + DB + "?mode=ro", uri=True)
-    cur = con.cursor()
-    per = collections.defaultdict(lambda: {"n": 0, "first": None, "last": None,
-                                           "sessions": set(), "errors": 0})
-    sess_skills = collections.defaultdict(set)
-    reads = collections.Counter()
-    try:
-        rows = cur.execute(
-            "select session_id, data from part where data like '%\"tool\":\"skill\"%' "
-            "or (data like '%\"tool\":\"read\"%' and data like '%SKILL.md%')"
-        ).fetchall()
-    except Exception:
-        rows = cur.execute("select session_id, data from part").fetchall()
-    for sid, data in rows:
-        if not data:
-            continue
-        try:
-            d = json.loads(data)
-        except Exception:
-            continue
-        if d.get("type") != "tool":
-            continue
-        tool = d.get("tool")
-        st = d.get("state") or {}
-        if tool == "read":
-            p = (st.get("input") or {}).get("filePath") or ""
-            m = re.search(r"skills[\\/]+([^\\/]+)[\\/]+SKILL\.md$", p)
-            if m:
-                reads[m.group(1)] += 1
-            continue
-        if tool != "skill":
-            continue
-        name = (st.get("input") or {}).get("name")
-        if not name:
-            continue
-        rec = per[name]
-        rec["n"] += 1
-        if st.get("status") == "error":
-            rec["errors"] += 1
-        t = (st.get("time") or {}).get("start") or 0
-        if t:
-            rec["first"] = t if not rec["first"] else min(rec["first"], t)
-            rec["last"] = t if not rec["last"] else max(rec["last"], t)
-        if sid:
-            rec["sessions"].add(sid)
-            sess_skills[sid].add(name)
-    con.close()
-    co = collections.Counter()
-    for sid, ss in sess_skills.items():
-        if len(ss) < 2:
-            continue
-        for a, b in itertools.combinations(sorted(ss), 2):
-            co[(a, b)] += 1
-    return per, co, reads
+    return harness.load_all_usage()
 
 
 def load_checklog():
@@ -300,7 +216,7 @@ def build():
     cats = reg.get("categories", {})
 
     skills, dup_names = load_skills()
-    usage, co, reads = load_usage()
+    usage, co, per_harness, hmeta = load_usage()
     checked = load_checklog()
     firstseen = load_firstseen(skills)
     agents_text = read_text(AGENTS) if os.path.isfile(AGENTS) else ""
@@ -310,18 +226,30 @@ def build():
     for sid, s in skills.items():
         u = usage.get(sid, {})
         meta = reg_skills.get(sid, {})
-        n = u.get("n", 0)
-        nread = reads.get(sid, 0)
+        n = u.get("uses", 0)
+        nread = u.get("reads", 0)
         last = u.get("last")
+        managed = s.get("managed", True)
+        by_harness = {}
+        for h in s.get("harnesses", []):
+            rec = per_harness.get(h, {}).get("per", {}).get(sid)
+            if rec and (rec.get("uses") or rec.get("reads")):
+                by_harness[h] = {
+                    "uses": rec["uses"], "reads": rec["reads"],
+                    "sessions": len(rec.get("sessions", ())),
+                    "first_use": fmt_ts(rec.get("first")),
+                    "last_use": fmt_ts(rec.get("last")),
+                }
         flags = []
         # 直接 read SKILL.md 也算用过：内容进了上下文，只是没走 skill 工具
         if n == 0 and nread == 0:
             flags.append("zero_use")
-        if not s["exclusion_desc"]:
+        # 卫生检查只针对用户管理的技能；千问办公内置 / Codex 插件技能不要求登记与排除条款
+        if managed and not s["exclusion_desc"]:
             flags.append("no_exclusion_desc")
-        if not meta:
+        if managed and not meta:
             flags.append("unregistered")
-        elif not meta.get("capability"):
+        elif managed and not meta.get("capability"):
             flags.append("no_capability")
         if sid in dup_names:
             flags.append("duplicate_name")
@@ -336,6 +264,10 @@ def build():
             "couples_with": meta.get("couples_with", []),
             "description": s["description"],
             "source": s["source"],
+            "harnesses": s.get("harnesses", []),
+            "primary_harness": s.get("primary_harness", "opencode"),
+            "sources": s.get("sources", []),
+            "managed": managed,
             "path": disp_path(s["path"]),
             "shadowed": [{"source": x["source"], "path": disp_path(x["path"])}
                          for x in s["shadowed"]],
@@ -345,6 +277,8 @@ def build():
             "age_days": round((now * 1000 - firstseen.get(sid, s["mtime"] * 1000)) / 86400000, 1),
             "uses": n,
             "reads": nread,
+            "total_use": n + nread,
+            "by_harness": by_harness,
             "sessions": len(u.get("sessions", ())),
             "first_use": fmt_ts(u.get("first")),
             "last_use": fmt_ts(last),
@@ -361,8 +295,15 @@ def build():
         if name in skills:
             continue
         r = retired.get(name, {})
+        total = u.get("uses", 0) + u.get("reads", 0)
+        if not total:
+            continue
+        ghost_h = [h for h in harness.HARNESS_ORDER
+                   if name in per_harness.get(h, {}).get("per", {})
+                   and (per_harness[h]["per"][name]["uses"] or per_harness[h]["per"][name]["reads"])]
         ghosts.append({
-            "id": name, "zh": r.get("zh", name), "uses": u["n"],
+            "id": name, "zh": r.get("zh", name), "uses": total,
+            "harnesses": ghost_h,
             "first_use": fmt_ts(u.get("first")), "last_use": fmt_ts(u.get("last")),
             "replaced_by": r.get("replaced_by"), "note": r.get("note", ""),
         })
@@ -370,10 +311,11 @@ def build():
 
     ids = sorted(skills)
 
-    # 正文引用边（A 提到 B）
+    # 正文引用边（A 提到 B）：只算用户管理的技能，内置/插件技能不参与耦合图
+    managed_ids = [sid for sid in ids if skills[sid].get("managed", True)]
     ref_edges = []
-    for a in ids:
-        for b in ids:
+    for a in managed_ids:
+        for b in managed_ids:
             if a == b:
                 continue
             if b in FORMAT_WORDS and not re.search(r"`" + re.escape(b) + r"`", skills[a]["body"]):
@@ -395,10 +337,13 @@ def build():
             })
 
     # 统计共现：跨类=组合，同类=可能打架
-    use_map = {n["id"]: n["uses"] for n in nodes}
+    use_map = {n["id"]: n["total_use"] for n in nodes}
     cat_map = {n["id"]: n["category"] for n in nodes}
+    non_managed = {n["id"] for n in nodes if not n.get("managed", True)}
     co_edges = []
     for (a, b), c in co.most_common():
+        if a in non_managed or b in non_managed:
+            continue
         declared = any(e["from"] == a and e["to"] == b for e in workflow_edges) or \
                    any(e["from"] == b and e["to"] == a for e in workflow_edges)
         referenced = any(e["from"] == a and e["to"] == b for e in ref_edges) or \
@@ -433,21 +378,28 @@ def build():
             broken.append({"from": a, "to": b, "from_uses": use_map.get(a, 0),
                            "when": e.get("when", "")})
 
-    # 同 capability = 重复装
+    # 同 capability = 重复装（只看用户管理的技能）
     by_cap = collections.defaultdict(list)
     for n in nodes:
-        if n["capability"]:
+        if n.get("managed", True) and n["capability"]:
             by_cap[n["capability"]].append(n["id"])
     dup_caps = {k: v for k, v in by_cap.items() if len(v) > 1}
 
     inbound = collections.Counter(e["to"] for e in ref_edges)
     inbound.update(e["to"] for e in workflow_edges)
-    orphans = [{"id": n["id"], "uses": n["uses"]} for n in nodes
-               if not inbound[n["id"]] and not mentions(agents_text, n["id"])]
+    orphans = [{"id": n["id"], "uses": n["total_use"]} for n in nodes
+               if n.get("managed", True) and not inbound[n["id"]]
+               and not mentions(agents_text, n["id"])]
+
+    harnesses = harness.harness_meta(per_harness, hmeta, nodes)
+    source_counts = collections.Counter(n.get("source", "") for n in nodes)
 
     graph = {
         "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "categories": cats,
+        "harnesses": harnesses,
+        "harness_order": list(harness.HARNESS_ORDER),
+        "source_counts": dict(source_counts),
         "nodes": nodes,
         "ghosts": ghosts,
         "ref_edges": ref_edges,
@@ -459,10 +411,14 @@ def build():
         "duplicate_names": dup_names,
         "stats": {
             "skills": len(nodes),
+            "managed_skills": len([n for n in nodes if n.get("managed", True)]),
             "invocations": sum(n["uses"] for n in nodes),
+            "total_use": sum(n["total_use"] for n in nodes),
+            "reads": sum(n["reads"] for n in nodes),
             "ghosts": len(ghosts),
             "zero_use": len([n for n in nodes if "zero_use" in n["flags"]]),
-            "missing_exclusion": len([n for n in nodes if not n["exclusion_desc"]]),
+            "missing_exclusion": len([n for n in nodes
+                                      if n.get("managed", True) and not n["exclusion_desc"]]),
             "unregistered": len([n for n in nodes if "unregistered" in n["flags"]]),
             "suspicious_pairs": len([e for e in co_edges if e["kind"] == "suspicious"]),
             "composition_pairs": len([e for e in co_edges if e["kind"] == "composition"]),
@@ -531,6 +487,7 @@ def build_fix_plan(g, reg):
     """
     items = []
     reg_skills = reg.get("skills", {})
+    node_map = {n["id"]: n for n in g["nodes"]}
 
     def add(kind, severity, skills, action, auto=False, verify=""):
         items.append({
@@ -539,9 +496,19 @@ def build_fix_plan(g, reg):
             "action": action, "auto": auto, "verify": verify,
         })
 
-    # 0. 同名技能装了两份（最坑：改了不生效）
+    def workspace_for(skills):
+        for sid in skills:
+            n = node_map.get(sid) or {}
+            ph = n.get("primary_harness")
+            if ph == "codex":
+                return os.path.join(HOME, ".codex")
+            if ph == "qwenwork":
+                return os.path.join(HOME, ".qwenworkcn")
+        return WS
+
+    # 0. 同名技能装了两份（最坑：改了不生效）—— 只看 opencode 的 config/agents 遮蔽
     for n in g["nodes"]:
-        if not n.get("shadowed"):
+        if not n.get("shadowed") or n.get("primary_harness") != "opencode":
             continue
         allp = [n["path"]] + [s["path"] for s in n["shadowed"]]
         add("duplicate_install", "hi", [n["id"]],
@@ -553,7 +520,7 @@ def build_fix_plan(g, reg):
     # 1. 同能力重复装
     for cap, members in sorted(g["duplicate_capabilities"].items()):
         ranked = sorted(members, key=lambda s: -next(
-            (n["uses"] for n in g["nodes"] if n["id"] == s), 0))
+            (n["total_use"] for n in g["nodes"] if n["id"] == s), 0))
         add("duplicate_capability", "hi", members,
             "同一能力 `%s` 有 %d 个技能：%s。保留 `%s`（调用最多），"
             "其余二选一：退役（registry.retired 写 replaced_by）或改 capability 划清区别。"
@@ -562,7 +529,7 @@ def build_fix_plan(g, reg):
 
     # 2. 排除条款：registry 里有 not_for 但 description 没写 → 可机械同步
     for n in g["nodes"]:
-        if n["exclusion_desc"] or not n["not_for"]:
+        if not n.get("managed", True) or n["exclusion_desc"] or not n["not_for"]:
             continue
         add("sync_not_for", "md", [n["id"]],
             "把 registry 里的 not_for 追加进 description：「不用于：%s」" % n["not_for"],
@@ -570,7 +537,7 @@ def build_fix_plan(g, reg):
 
     # 3. 排除条款：连 registry 都没有 not_for → 要人想清楚
     for n in g["nodes"]:
-        if n["exclusion_desc"] or n["not_for"]:
+        if not n.get("managed", True) or n["exclusion_desc"] or n["not_for"]:
             continue
         add("decide_not_for", "md", [n["id"]],
             "先决定它不该管什么，填进 registry.not_for，再 --apply 同步进 description。"
@@ -578,7 +545,10 @@ def build_fix_plan(g, reg):
             verify="registry.not_for 非空")
 
     # 4. 零使用且存在超过 14 天（刚装的先不动，可能只是还没用到）
+    #    只归档 opencode 独占的用户技能；多 harness 共用/其它 harness 的不自动动。
     for n in g["nodes"]:
+        if not n.get("managed", True) or n.get("harnesses") != ["opencode"]:
+            continue
         if "zero_use" in n["flags"] and n["age_days"] > 14:
             add("archive_zero_use", "md", [n["id"]],
                 "零使用 %.0f 天（首次发现 %s）。二选一：归档到 skill-eval/archive/（可恢复），"
@@ -628,7 +598,7 @@ def build_fix_plan(g, reg):
     items.sort(key=lambda x: (order.get(x["severity"], 3), x["id"]))
     for i, it in enumerate(items):
         it["id"] = "F%02d" % (i + 1)
-        it["workspace"] = WS
+        it["workspace"] = workspace_for(it["skills"])
         it["prompt"] = make_prompt(it)
     return items
 
@@ -886,11 +856,16 @@ def render_md(g):
     a = L.append
     st = g["stats"]
     a("# 技能卫生报告 · %s\n" % g["generated_at"])
-    a("技能 %d 个 · 历史调用 %d 次 · 幽灵 %d · 零使用 %d · 缺排除条款 %d · "
-      "未分类 %d · 疑似打架 %d · 声明耦合 %d · 重复能力 %d\n"
-      % (st["skills"], st["invocations"], st["ghosts"], st["zero_use"],
+    a("技能 %d 个（用户管理 %d）· 历史调用 %d 次（含直读）· 幽灵 %d · 零使用 %d · 缺排除条款 %d · "
+      "未登记 %d · 疑似打架 %d · 声明耦合 %d · 重复能力 %d\n"
+      % (st["skills"], st.get("managed_skills", st["skills"]), st.get("total_use", st["invocations"]),
+         st["ghosts"], st["zero_use"],
          st["missing_exclusion"], st["unregistered"], st["suspicious_pairs"],
          st["workflow_edges"], st["duplicate_caps"]))
+    if g.get("harnesses"):
+        a("Harness：" + " · ".join(
+            "%s %d 个技能 / %d 次" % (h["label"], h["skills"], h["invocations"])
+            for h in g["harnesses"].values()) + "\n")
 
     a("\n## 1. 幽灵技能（目录已删，历史还在）\n")
     if g["ghosts"]:
@@ -942,23 +917,25 @@ def render_md(g):
         a("| `%s` | `%s` | %d | %s |" % (e["a"], e["b"], e["count"], label))
 
     a("\n## 6. 排除条款覆盖\n")
-    miss = [n for n in g["nodes"] if not n["exclusion_desc"]]
-    a("%d / %d 的 description 没有排除条款。registry 里有 not_for 的可以 --apply 机械同步。\n"
-      % (len(miss), len(g["nodes"])))
+    miss = [n for n in g["nodes"] if n.get("managed", True) and not n["exclusion_desc"]]
+    managed_total = len([n for n in g["nodes"] if n.get("managed", True)])
+    a("%d / %d 的用户管理技能 description 没有排除条款。registry 里有 not_for 的可以 --apply 机械同步。\n"
+      % (len(miss), managed_total))
     if miss:
         a("| 技能 | registry 有 not_for | 调用 |")
         a("|---|---|---|")
-        for n in sorted(miss, key=lambda x: -x["uses"]):
-            a("| `%s` | %s | %d |" % (n["id"], "是" if n["not_for"] else "否", n["uses"]))
+        for n in sorted(miss, key=lambda x: -x["total_use"]):
+            a("| `%s` | %s | %d |" % (n["id"], "是" if n["not_for"] else "否", n["total_use"]))
 
     a("\n## 7. 使用总览\n")
-    a("「调用」是走 skill 工具的次数；「直读」是 agent 直接 read SKILL.md 的次数——"
-      "内容一样进上下文，只是没走加载器，所以零使用判定要把两者加起来看。\n")
-    a("| 技能 | 中文名 | 分类 | capability | 调用 | 直读 | 最后使用 | 最近检查 |")
-    a("|---|---|---|---|---|---|---|---|")
-    for n in sorted(g["nodes"], key=lambda x: (-x["uses"], x["id"])):
-        a("| `%s` | %s | %s | %s | %d | %d | %s | %s |"
-          % (n["id"], n["zh"], n["category"], n["capability"] or "—",
+    a("「调用」是走 skill 工具的次数；「直读」是直接读 SKILL.md 的次数（Codex 靠直读加载技能）——"
+      "内容一样进上下文，所以零使用判定按两者之和。\n")
+    a("| 技能 | 中文名 | harness | 分类 | capability | 调用 | 直读 | 最后使用 | 最近检查 |")
+    a("|---|---|---|---|---|---|---|---|---|")
+    for n in sorted(g["nodes"], key=lambda x: (-x["total_use"], x["id"])):
+        a("| `%s` | %s | %s | %s | %s | %d | %d | %s | %s |"
+          % (n["id"], n["zh"], ",".join(n.get("harnesses", [])), n["category"],
+             n["capability"] or "—",
              n["uses"], n.get("reads", 0), n["last_use"], n["last_checked"]))
 
     a("\n## 8. 修复计划\n")

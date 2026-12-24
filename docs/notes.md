@@ -1,4 +1,4 @@
-# skill-eval — opencode 技能体检与触发回归
+# skill-eval — 多 harness 技能体检与触发回归
 
 任何技能（下载的、自己写的）装完或改完，用这个工具体检，回答三个问题：
 
@@ -312,6 +312,52 @@ description 来自 config 那份，`~/.agents/skills` 里的同名副本被遮�
 | `not_for` | 排除条款，`--apply` 会把它追加进 description |
 
 删掉的技能挪进 `retired` 并写 `replaced_by`，这样幽灵技能在报告里能显示"被谁取代"。
+
+## 多 harness 扩展（2026-12-24）
+
+从 opencode 扩到 opencode、Codex、千问办公（QwenWork）。审计/面板仍然只读磁盘和本地日志，不启动 harness、不耗额度；只有 `skillcheck.py run/gen` 会真正调用 CLI。
+
+### 适配层 `harness.py`
+
+每个 harness 在 `harness.py` 里只做两件事：发现技能目录、读取历史用量。
+
+| Harness | 扫描目录（优先级从高到低） | 用量来源 | 触发测试 |
+|---|---|---|---|
+| opencode | `~/.config/opencode/skills`、`~/.agents/skills` | `~/.local/share/opencode/opencode.db` | `opencode run --format json` |
+| Codex | `~/.codex/skills`、`~/.agents/skills`、`~/.codex/plugins/cache/**/skills/*/SKILL.md` | `~/.codex/sessions/**/*.jsonl(.zst)` | `codex exec --json` |
+| 千问办公 | `~/.qwenworkcn/skills`、`~/.agents/skills` | `%APPDATA%/QwenWorkCN/data/agents.db`（实验性） | `qoderclicn -p --output-format stream-json`（实验性） |
+
+口径：
+
+- 同名技能跨 harness 只建一个节点，节点上带 `harnesses`、`sources`（每个 harness 实际生效的路径）和 `by_harness`（分 harness 的 uses / reads / sessions / first / last）。`~/.agents/skills` 是共享目录，同时被三个 harness 看到，不算重复安装。
+- `shadowed` 只记同一个 harness 内被高优先级目录遮蔽的副本（目前只有 opencode 的 config 覆盖 agents），避免把跨 harness 副本误判成"装了两份"然后自动归档。
+- `managed: false` 的技能不参与登记/排除条款/重复能力检查，也不会被 `archive_zero_use` 自动归档：千问办公自带的 35 个应用技能、Codex 插件缓存里的 26 个技能都属于这一类；Codex 用户技能（`~/.codex/skills`）和 `~/.agents/skills` 共享技能算用户管理。
+- Codex 没有 `skill` 工具，模型通过 `exec_command` 读 `SKILL.md` 来加载技能，所以 Codex 的加载次数记在"直读"里，从命令字符串用 `skills[\\/]+<name>[\\/]+SKILL\.md` 提取。opencode 的 `skill` 工具调用记在"调用"里。两者相加为 0 才算零使用。
+- Codex App 会把 `sessions` 里的 `.jsonl` 压成 `.jsonl.zst`（`state_5.sqlite` 的 `rollout_path` 仍指向旧 `.jsonl`）。读取时用 `zstandard` 流式解压，按行先预筛 `SKILL.md` / `"skill"` 再 `json.loads`，117 个文件约 5 秒扫完；缺少 `zstandard` 时跳过并给出提示。
+- 千问办公本地 `agents.db` 的 `session_event_log` / `agent_trajectory_log` 目前是空表（桌面端还没产生本地会话记录），用量解析是 best-effort 递归查找 payload 里的 `skill` 工具调用，标为实验性。
+
+### 面板
+
+- 顶部加 harness 筛选条（全部 / opencode / Codex / 千问办公），切换后能力地图、使用热力、耦合图、修复清单、卫生清单一起过滤。
+- 每张卡片带 harness 标签；能力地图支持"按来源分组"（opencode config / 共享 agents / Codex 用户 / Codex 插件 / 千问办公）。
+- 卫生清单新增"Harness 覆盖"卡片，列出每个 harness 的技能数、用户管理数、历史调用、用量来源是否可用和触发测试命令。
+- 详情面板展示分 harness 的调用/直读次数与来源路径。
+
+### 触发测试适配
+
+`skillcheck.py` 的 `validate / run / gen` 都支持 `--harness opencode|codex|qwenwork`，默认 opencode。
+
+- `validate` 按所选 harness 的扫描目录判断"模型看不看得到"；`--harness codex` 接受 `~/.codex/plugins/cache` 下的插件技能。
+- `run --harness codex`：临时 `CODEX_HOME` 里只放被测技能和联动技能，复制 `~/.codex/config.toml` 等配置，默认用配置里的模型；`-s workspace-write`（Windows 上默认只读沙箱的 unified exec helper 会报 `orchestrator_helper_exit_nonzero`，workspace-write 能正常读技能）。解析 `item.completed` 事件里的 `command_execution.command` 提取加载的技能，`agent_message` 作为文本输出。
+- `run --harness qwenwork`：调用千问办公自带的 `qoderclicn -p --output-format stream-json --no-session-persistence`。`qoderclicn` 没有挂载技能目录的参数，技能来自全局目录，隔离不了；未登录时返回 `{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}`，脚本把它记为链路错误（`invalid`），不当作"正确未触发"。
+- 报告增加 `harness` 字段，回归对比只在同 harness、同模型之间比较；`checklog.jsonl` 也记 `harness`。
+
+### 本机实测（2026-12-24）
+
+- 审计：88 个技能（用户管理 31），opencode 20 / Codex 48 / 千问办公 37；历史使用 1401 次（调用 795 + 直读 606），幽灵 12，零使用 54，待修项 12。
+- Codex 触发测试：`sympy` p04 单条，1/1 命中，13.9 秒，日志里读到 `skills\sympy\SKILL.md`。
+- opencode 触发测试：同一条用例 1/1 命中，27.4 秒。
+- 千问办公：`qoderclicn` 1.1.75 本机未登录，同一条用例在 3.3 秒内返回 `Not logged in · Please run /login`，报告标 `invalid`；只验证到 CLI 调用与错误解析，登录后的触发通路未实测。
 
 ## 基线
 

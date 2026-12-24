@@ -64,6 +64,34 @@ TEMPLATE = r"""<!DOCTYPE html>
   .chip.danger b { color: var(--danger); }
   .chip.ok b { color: var(--ok); }
 
+  /* ---- harness 筛选 ---- */
+  .hbar {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    padding: 11px 28px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .hbar .hl {
+    font-size: 11px; color: var(--dim); text-transform: uppercase;
+    letter-spacing: 1.2px; margin-right: 4px;
+  }
+  .hbtn {
+    display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+    background: var(--panel2); border: 1px solid var(--line); color: var(--dim);
+    border-radius: 20px; padding: 4px 12px; font-size: 12px; font-family: inherit;
+  }
+  .hbtn:hover { color: var(--text); }
+  .hbtn.on { color: #fff; border-color: var(--accent); background: #1d2a44; }
+  .hbtn .n { opacity: .6; }
+  .hdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .htag {
+    font-size: 10px; line-height: 1.5; padding: 0 5px; border-radius: 4px;
+    border: 1px solid; white-space: nowrap;
+  }
+  .card .htags { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+  select.gsel {
+    background: var(--panel); border: 1px solid var(--line); color: var(--text);
+    border-radius: 7px; padding: 6px 9px; font-family: inherit; font-size: 12px;
+  }
+
   nav {
     display: flex; gap: 2px; padding: 0 28px; border-bottom: 1px solid var(--line);
     background: var(--panel);
@@ -127,7 +155,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 
   /* ---- 使用热力 ---- */
   .heat { max-width: 880px; }
-  .hrow { display: grid; grid-template-columns: 190px 1fr 120px; gap: 12px; align-items: center; padding: 5px 0; }
+  .hrow { display: grid; grid-template-columns: 190px 1fr 190px; gap: 12px; align-items: center; padding: 5px 0; }
   .hrow .nm { font-size: 13px; }
   .hrow .nm small { color: var(--dim); font-family: Consolas, monospace; font-size: 10.5px; display: block; }
   .htrack { height: 15px; background: var(--panel); border-radius: 3px; overflow: hidden; }
@@ -232,6 +260,8 @@ TEMPLATE = r"""<!DOCTYPE html>
   <div class="chips" id="chips"></div>
 </header>
 
+<div class="hbar" id="hbar"></div>
+
 <nav>
   <button data-view="fix" class="on" id="nav-fix">修复清单</button>
   <button data-view="map">能力地图</button>
@@ -252,6 +282,10 @@ TEMPLATE = r"""<!DOCTYPE html>
     <div class="toolbar">
       <input type="search" id="q" placeholder="搜索技能名 / 中文名 / 说明…">
       <div class="catbar" id="catbar"></div>
+      <select class="gsel" id="gsel" title="分组方式">
+        <option value="category">按分类分组</option>
+        <option value="source">按来源分组</option>
+      </select>
     </div>
     <div id="groups"></div>
   </section>
@@ -291,19 +325,44 @@ const CATCOLOR = {
   meta: "#94a3b8", unclassified: "#6b7280"
 };
 
-const maxUses = Math.max(1, ...DATA.nodes.map(n => n.uses));
+const HORDER = DATA.harness_order || Object.keys(DATA.harnesses || {});
+const HMETA = DATA.harnesses || {};
+const HLABEL = {}, HCOLOR = {};
+HORDER.forEach(h => {
+  HLABEL[h] = (HMETA[h] && HMETA[h].label) || h;
+  HCOLOR[h] = (HMETA[h] && HMETA[h].color) || "#8b93a3";
+});
+const SOURCE_LABEL = {
+  config: "opencode · config", agents: "共享 · ~/.agents", codex: "Codex 用户技能",
+  plugin: "Codex 插件（内置）", qwenwork: "千问办公（内置）"
+};
+const SOURCE_ORDER = ["config", "agents", "codex", "plugin", "qwenwork"];
+
+let activeHarness = null, groupBy = "category";
+function visNode(n) { return !activeHarness || (n.harnesses || []).includes(activeHarness); }
+function totalUse(n) { return n.total_use != null ? n.total_use : (n.uses + (n.reads || 0)); }
+function harnessTags(n) {
+  return (n.harnesses || []).map(h =>
+    `<span class="htag" style="color:${HCOLOR[h] || "#8b93a3"};border-color:${HCOLOR[h] || "#8b93a3"}66">${HLABEL[h] || h}</span>`).join("");
+}
+
+const maxUses = Math.max(1, ...DATA.nodes.map(totalUse));
 const byId = {};
 DATA.nodes.forEach(n => byId[n.id] = n);
 
 function catName(c) { return (DATA.categories && DATA.categories[c]) || c; }
 
 /* ---------- header ---------- */
+const USAGE_SHORT = { opencode: "opencode.db", codex: "Codex sessions", qwenwork: "千问办公 agents.db" };
+const srcs = HORDER.filter(h => HMETA[h] && HMETA[h].usage_available)
+  .map(h => USAGE_SHORT[h] || h);
 document.getElementById("sub").textContent =
-  "生成于 " + DATA.generated_at + " · 数据源：SKILL.md + opencode.db + skill-registry.json";
+  "生成于 " + DATA.generated_at + " · " + DATA.stats.skills + " 个技能 / " +
+  HORDER.length + " 个 harness · 数据源：SKILL.md + " + srcs.join(" + ") + " + skill-registry.json";
 const st = DATA.stats;
 document.getElementById("chips").innerHTML = [
   ["技能", st.skills, ""],
-  ["历史调用", st.invocations, ""],
+  ["历史调用", st.total_use != null ? st.total_use : st.invocations, ""],
   ["待修项", (DATA.fix_plan || []).length, (DATA.fix_plan || []).length ? "warn" : "ok"],
   ["幽灵", st.ghosts, st.ghosts ? "warn" : "ok"],
   ["零使用", st.zero_use, st.zero_use ? "warn" : "ok"],
@@ -311,6 +370,26 @@ document.getElementById("chips").innerHTML = [
 ].map(([k, v, cls]) => `<span class="chip ${cls}">${k}<b>${v}</b></span>`).join("");
 document.getElementById("foot").textContent =
   "由 skill-eval/skill-panel.py 生成。改完技能跑一次 skill-audit.py 再跑本脚本即可刷新。";
+
+/* ---------- harness 筛选 ---------- */
+function renderHbar() {
+  const total = DATA.nodes.length;
+  const btn = (id, label, color, count) =>
+    `<button class="hbtn ${activeHarness === id ? "on" : ""}" data-h="${id}">` +
+    (color ? `<span class="hdot" style="background:${color}"></span>` : "") +
+    `${label}<span class="n">${count}</span></button>`;
+  let html = `<span class="hl">Harness</span>` + btn("", "全部", "", total);
+  HORDER.forEach(h => {
+    const cnt = DATA.nodes.filter(n => (n.harnesses || []).includes(h)).length;
+    html += btn(h, HLABEL[h], HCOLOR[h], cnt);
+  });
+  const box = document.getElementById("hbar");
+  box.innerHTML = html;
+  box.querySelectorAll(".hbtn").forEach(b => b.onclick = () => {
+    activeHarness = b.dataset.h || null;
+    renderAll();
+  });
+}
 
 /* ---------- 能力地图 ---------- */
 const FLAG_LABEL = {
@@ -321,10 +400,11 @@ let activeCat = null, query = "";
 
 function renderCatbar() {
   const counts = {};
-  DATA.nodes.forEach(n => counts[n.category] = (counts[n.category] || 0) + 1);
+  DATA.nodes.filter(visNode).forEach(n => counts[n.category] = (counts[n.category] || 0) + 1);
   const cats = Object.keys(counts).sort();
+  const total = DATA.nodes.filter(visNode).length;
   document.getElementById("catbar").innerHTML =
-    `<button class="catbtn ${activeCat === null ? "on" : ""}" data-cat="">全部<span class="n">${DATA.nodes.length}</span></button>` +
+    `<button class="catbtn ${activeCat === null ? "on" : ""}" data-cat="">全部<span class="n">${total}</span></button>` +
     cats.map(c => `<button class="catbtn ${activeCat === c ? "on" : ""}" data-cat="${c}">${catName(c)}<span class="n">${counts[c]}</span></button>`).join("");
   document.querySelectorAll(".catbtn").forEach(b => b.onclick = () => {
     activeCat = b.dataset.cat || null; renderCatbar(); renderGroups();
@@ -332,33 +412,44 @@ function renderCatbar() {
 }
 
 function match(n) {
+  if (!visNode(n)) return false;
   if (activeCat && n.category !== activeCat) return false;
   if (!query) return true;
   const q = query.toLowerCase();
   return (n.id + " " + n.zh + " " + n.note + " " + n.description).toLowerCase().includes(q);
 }
 
+function groupKey(n) { return groupBy === "source" ? (n.source || "unknown") : n.category; }
+function groupName(k) { return groupBy === "source" ? (SOURCE_LABEL[k] || k) : catName(k); }
+
 function renderGroups() {
   const vis = DATA.nodes.filter(match);
   const groups = {};
-  vis.forEach(n => (groups[n.category] = groups[n.category] || []).push(n));
-  const order = Object.keys(groups).sort();
+  vis.forEach(n => { const k = groupKey(n); (groups[k] = groups[k] || []).push(n); });
+  const order = Object.keys(groups).sort((a, b) => {
+    if (groupBy === "source") {
+      const ia = SOURCE_ORDER.indexOf(a), ib = SOURCE_ORDER.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
+    }
+    return a.localeCompare(b);
+  });
   if (!order.length) {
     document.getElementById("groups").innerHTML = `<div class="empty">没有匹配的技能。</div>`;
     return;
   }
   document.getElementById("groups").innerHTML = order.map(c => {
-    const items = groups[c].sort((a, b) => b.uses - a.uses);
-    return `<div class="group"><h2>${catName(c)} · ${items.length}</h2><div class="cards">` +
+    const items = groups[c].sort((a, b) => totalUse(b) - totalUse(a));
+    return `<div class="group"><h2>${groupName(c)} · ${items.length}</h2><div class="cards">` +
       items.map(n => {
-        const pct = Math.round(100 * Math.sqrt(n.uses) / Math.sqrt(maxUses));
+        const t = totalUse(n);
+        const pct = Math.round(100 * Math.sqrt(t) / Math.sqrt(maxUses));
         const dots = (n.flags || []).filter(f => FLAG_LABEL[f]).map(f =>
           `<span class="dot ${f === "zero_use" ? "zero" : f === "no_exclusion_desc" ? "noex" : f === "unregistered" ? "unreg" : "orphan"}" title="${FLAG_LABEL[f]}"></span>`).join("");
         return `<div class="card" data-id="${n.id}">
-          <div class="top"><span class="zh">${n.zh}</span><span class="id">${n.id}</span></div>
+          <div class="top"><span class="zh">${n.zh}</span><span class="id">${n.id}</span><span class="htags">${harnessTags(n)}</span></div>
           <div class="note">${n.note || n.description.slice(0, 90)}</div>
           <div class="foot">
-            <span class="uses">${n.uses}</span><span>次</span>
+            <span class="uses">${t}</span><span>次</span>
             ${n.reads ? `<span style="color:#6f7a8b">直读 ${n.reads}</span>` : ""}
             <div class="bar"><i style="width:${pct}%"></i></div>
             <span>${n.last_use === "-" ? "未使用" : n.last_use}</span>
@@ -377,22 +468,26 @@ function renderGroups() {
 }
 
 document.getElementById("q").oninput = e => { query = e.target.value.trim(); renderGroups(); };
+document.getElementById("gsel").onchange = e => { groupBy = e.target.value; renderGroups(); };
 
 /* ---------- 使用热力 ---------- */
 function renderHeat() {
-  const sorted = [...DATA.nodes].sort((a, b) => b.uses - a.uses);
-  const mx = Math.max(1, ...sorted.map(n => n.uses));
+  const sorted = DATA.nodes.filter(visNode).sort((a, b) => totalUse(b) - totalUse(a));
+  const mx = Math.max(1, ...sorted.map(totalUse));
   document.getElementById("heat").innerHTML = sorted.map(n => {
-    const pct = 100 * Math.sqrt(n.uses) / Math.sqrt(mx);
+    const t = totalUse(n);
+    const pct = 100 * Math.sqrt(t) / Math.sqrt(mx);
     const col = CATCOLOR[n.category] || "#6b7280";
-    const dim = n.uses === 0 && !n.reads ? "opacity:.35" : "";
-    const rd = n.reads ? ` · 直读 ${n.reads}` : "";
+    const dim = t === 0 ? "opacity:.35" : "";
+    const bh = n.by_harness || {};
+    const parts = Object.keys(bh).map(h => `${HLABEL[h] || h} ${bh[h].uses + bh[h].reads}`);
+    const detail = parts.length > 1 ? parts.join(" · ") : (n.reads ? `直读 ${n.reads}` : "");
     return `<div class="hrow" style="${dim}">
       <div class="nm">${n.zh}<small>${n.id}</small></div>
       <div class="htrack"><div class="hfill" style="width:${pct}%;background:${col}"></div></div>
-      <div class="meta">${n.uses} 次${rd} · ${n.last_use === "-" ? "未使用" : n.last_use}</div>
+      <div class="meta">${t} 次${detail ? " · " + detail : ""} · ${n.last_use === "-" ? "未使用" : n.last_use}</div>
     </div>`;
-  }).join("") + `<div class="axis"><span>条形按 √调用次数 缩放，否则 interview-me 会压平其他所有技能</span><span>${DATA.stats.invocations} 次总计</span></div>`;
+  }).join("") + `<div class="axis"><span>条形按 √调用次数 缩放，否则 interview-me 会压平其他所有技能</span><span>${sorted.reduce((s, n) => s + totalUse(n), 0)} 次总计</span></div>`;
 }
 
 /* ---------- 耦合图 ---------- */
@@ -406,18 +501,19 @@ function buildGraph() {
   const svgEl = document.getElementById("graph");
   const box = svgEl.parentElement.getBoundingClientRect();
   GW = Math.max(420, Math.round(box.width) - 2);
-  GH = 560;
+  const gnodes = DATA.nodes.filter(visNode);
+  GH = Math.max(560, Math.min(980, 440 + gnodes.length * 9));
   svgEl.setAttribute("viewBox", `0 0 ${GW} ${GH}`);
   svgEl.setAttribute("height", GH);
   const W = GW, H = GH;
-  const cats = [...new Set(DATA.nodes.map(n => n.category))];
-  simNodes = DATA.nodes.map((n, i) => {
+  const cats = [...new Set(gnodes.map(n => n.category))];
+  simNodes = gnodes.map((n, i) => {
     const ci = cats.indexOf(n.category);
     const ang = (ci / Math.max(1, cats.length)) * Math.PI * 2;
     return {
       ...n, x: W / 2 + Math.cos(ang) * 150 + (rnd() - .5) * 40,
       y: H / 2 + Math.sin(ang) * 150 + (rnd() - .5) * 40, vx: 0, vy: 0,
-      r: 5 + 8 * Math.sqrt(n.uses / Math.max(1, maxUses))
+      r: 5 + 8 * Math.sqrt(totalUse(n) / Math.max(1, maxUses))
     };
   });
   const idx = {}; simNodes.forEach((n, i) => idx[n.id] = i);
@@ -448,7 +544,8 @@ function buildGraph() {
                     count: 1, when: e.when, wkind: e.kind });
   });
 
-  for (let it = 0; it < 420; it++) {
+  const iters = simNodes.length > 45 ? 260 : 420;
+  for (let it = 0; it < iters; it++) {
     // 斥力
     for (let i = 0; i < simNodes.length; i++) {
       for (let j = i + 1; j < simNodes.length; j++) {
@@ -580,16 +677,23 @@ function showDetail(id) {
   const broken = DATA.broken_links.filter(e => e.from === id || e.to === id);
   const flags = (n.flags || []).map(f => FLAG_LABEL[f] || f);
   const KINDW = { invoke: "主动调用", reference: "参考", handoff: "交接" };
+  const bh = n.by_harness || {};
+  const bhHtml = Object.keys(bh).map(h =>
+    `<span class="htag" style="color:${HCOLOR[h] || "#8b93a3"};border-color:${HCOLOR[h] || "#8b93a3"}66">${HLABEL[h] || h}</span> ` +
+    `${bh[h].uses} 调用${bh[h].reads ? ` · ${bh[h].reads} 直读` : ""}`).join("<br>");
+  const srcHtml = (n.sources || []).map(s =>
+    `${HLABEL[s.harness] || s.harness} · ${s.source}${s.managed ? "" : "（内置）"}`).join("<br>");
   document.getElementById("detail").innerHTML = `
     <div class="dh">${n.zh}</div>
     <div class="di">${n.id}</div>
     <dl>
       <dt>分类</dt><dd>${catName(n.category)}</dd>
-      <dt>调用</dt><dd>${n.uses} 次 / ${n.sessions} 个会话${n.reads ? `（另有直读 ${n.reads} 次）` : ""}</dd>
+      <dt>Harness</dt><dd>${(n.harnesses || []).map(h => `<span class="htag" style="color:${HCOLOR[h] || "#8b93a3"};border-color:${HCOLOR[h] || "#8b93a3"}66">${HLABEL[h] || h}</span>`).join(" ")}</dd>
+      <dt>调用</dt><dd>${totalUse(n)} 次 / ${n.sessions} 个会话${n.reads ? `（其中直读 ${n.reads} 次）` : ""}${bhHtml ? `<br><span style="color:#8b93a3;font-size:11.5px">${bhHtml}</span>` : ""}</dd>
       <dt>首次</dt><dd>${n.first_use}</dd>
       <dt>最近</dt><dd>${n.last_use}${n.days_since_use != null ? `（${n.days_since_use} 天前）` : ""}</dd>
       <dt>检查</dt><dd>${n.last_checked}</dd>
-      <dt>来源</dt><dd>${n.source}${(n.shadowed || []).length ? "（另有副本：" + n.shadowed.map(s => s.source).join("、") + "）" : ""}</dd>
+      <dt>来源</dt><dd>${srcHtml || n.source}${(n.shadowed || []).length ? "（另有副本：" + n.shadowed.map(s => s.source).join("、") + "）" : ""}</dd>
       <dt>体积</dt><dd>${(n.bytes / 1024).toFixed(1)} KB</dd>
       ${n.capability ? `<dt>能力</dt><dd class="di" style="margin:0">${n.capability}</dd>` : ""}
       ${flags.length ? `<dt>标记</dt><dd>${flags.join("、")}</dd>` : ""}
@@ -613,7 +717,7 @@ function showDetail(id) {
 }
 
 function renderCatLegend() {
-  const cats = [...new Set(DATA.nodes.map(n => n.category))];
+  const cats = [...new Set(DATA.nodes.filter(visNode).map(n => n.category))];
   document.getElementById("catlegend").innerHTML = cats.map(c =>
     `<div class="row"><span style="width:9px;height:9px;border-radius:50%;background:${CATCOLOR[c] || "#6b7280"}"></span>${catName(c)}</div>`).join("");
 }
@@ -627,13 +731,27 @@ function healthCard(title, sev, tag, inner, empty) {
 function renderHealth() {
   const out = [];
 
-  out.push(healthCard("幽灵技能：目录已删，历史还在", "lo", `${DATA.ghosts.length} 个`,
-    DATA.ghosts.length ? `<table><tr><th>技能</th><th>调用</th><th>最后使用</th><th>被谁取代</th><th>备注</th></tr>` +
-      DATA.ghosts.map(g => `<tr><td class="mono">${g.id}</td><td>${g.uses}</td><td>${g.last_use}</td>
+  out.push(healthCard("Harness 覆盖：技能目录与用量来源", "lo", `${HORDER.length} 个`,
+    `<table><tr><th>Harness</th><th>技能</th><th>用户管理</th><th>历史调用</th><th>用量来源</th><th>触发测试</th></tr>` +
+    HORDER.map(h => {
+      const m = HMETA[h] || {};
+      const avail = m.usage_available ? "可用" : "不可用";
+      return `<tr><td><span class="hdot" style="background:${HCOLOR[h]};margin-right:6px"></span>${HLABEL[h]}</td>
+        <td>${m.skills || 0}</td><td>${m.managed_skills || 0}</td><td>${m.invocations || 0}</td>
+        <td class="mono" style="font-size:11.5px">${esc(m.usage_source || "—")}<br><span style="color:#8b93a3">${avail}${m.usage_files ? ` · ${m.usage_files} 个日志` : ""}${m.usage_error ? " · " + esc(m.usage_error) : ""}</span></td>
+        <td class="mono" style="font-size:11.5px">${esc(m.trigger_runner || "—")}</td></tr>`;
+    }).join("") + `</table>
+    <div style="color:#8b93a3;font-size:12px;padding-top:8px">只读审计只扫描目录和本地日志，不启动 harness、不消耗额度；触发测试需要真正调用 CLI。</div>`));
+
+  const vis = DATA.nodes.filter(visNode);
+  const ghosts = DATA.ghosts.filter(g => !activeHarness || (g.harnesses || []).includes(activeHarness));
+  out.push(healthCard("幽灵技能：目录已删，历史还在", "lo", `${ghosts.length} 个`,
+    ghosts.length ? `<table><tr><th>技能</th><th>调用</th><th>最后使用</th><th>被谁取代</th><th>备注</th></tr>` +
+      ghosts.map(g => `<tr><td class="mono">${g.id}</td><td>${g.uses}</td><td>${g.last_use}</td>
         <td class="mono">${g.replaced_by || "—"}</td><td style="color:#8b93a3">${g.note || ""}</td></tr>`).join("") + `</table>` : "",
     "没有幽灵技能。"));
 
-  const zero = DATA.nodes.filter(n => (n.flags || []).includes("zero_use")).sort((a, b) => b.age_days - a.age_days);
+  const zero = vis.filter(n => (n.flags || []).includes("zero_use")).sort((a, b) => b.age_days - a.age_days);
   out.push(healthCard("零使用：装了但一次没跑过", "md", `${zero.length} 个`,
     zero.length ? `<table><tr><th>技能</th><th>分类</th><th>建了多久</th><th>说明</th></tr>` +
       zero.map(n => `<tr><td class="mono">${n.id}</td><td>${catName(n.category)}</td>
@@ -646,21 +764,24 @@ function renderHealth() {
         <td>${b.from_uses}</td><td style="color:#8b93a3">台账声明了「主动调用」，但从未真的加载过下游</td></tr>`).join("") + `</table>` : "",
     "没有断链。"));
 
-  const miss = DATA.nodes.filter(n => !n.exclusion_desc).sort((a, b) => b.uses - a.uses);
-  out.push(healthCard("缺排除条款：description 里没有「不用于 / Do NOT」", "md", `${miss.length} / ${DATA.nodes.length}`,
-    miss.length ? `<div style="color:#8b93a3;font-size:12px;padding:4px 0 8px">排除条款是性价比最高的编辑：一行字消解一个边界冲突，比补一段描述管用。</div>
+  const managedVis = vis.filter(n => n.managed !== false);
+  const miss = managedVis.filter(n => !n.exclusion_desc).sort((a, b) => totalUse(b) - totalUse(a));
+  out.push(healthCard("缺排除条款：description 里没有「不用于 / Do NOT」", "md", `${miss.length} / ${managedVis.length}`,
+    miss.length ? `<div style="color:#8b93a3;font-size:12px;padding:4px 0 8px">排除条款是性价比最高的编辑：一行字消解一个边界冲突，比补一段描述管用。只统计用户管理的技能（内置/插件技能不要求）。</div>
       <table><tr><th>技能</th><th>正文有排除条款</th><th>调用</th></tr>` +
-      miss.map(n => `<tr><td class="mono">${n.id}</td><td>${n.exclusion_body ? "是" : "否"}</td><td>${n.uses}</td></tr>`).join("") + `</table>` : "",
+      miss.map(n => `<tr><td class="mono">${n.id}</td><td>${n.exclusion_body ? "是" : "否"}</td><td>${totalUse(n)}</td></tr>`).join("") + `</table>` : "",
     "全部覆盖。"));
 
-  out.push(healthCard("孤儿技能：没被其他技能引用，AGENTS.md 也没提", "lo", `${DATA.orphans.length} 个`,
-    DATA.orphans.length ? `<div style="color:#8b93a3;font-size:12px;padding:4px 0 8px">孤儿不等于坏——高调用的孤儿说明它的 description 自己就能触发，只是没写进路由表。</div>
+  const orphans = DATA.orphans.filter(o => vis.some(n => n.id === o.id));
+  out.push(healthCard("孤儿技能：没被其他技能引用，AGENTS.md 也没提", "lo", `${orphans.length} 个`,
+    orphans.length ? `<div style="color:#8b93a3;font-size:12px;padding:4px 0 8px">孤儿不等于坏——高调用的孤儿说明它的 description 自己就能触发，只是没写进路由表。</div>
       <table><tr><th>技能</th><th>调用</th><th>判断</th></tr>` +
-      DATA.orphans.map(o => `<tr><td class="mono">${o.id}</td><td>${o.uses}</td>
+      orphans.map(o => `<tr><td class="mono">${o.id}</td><td>${o.uses}</td>
         <td style="color:#8b93a3">${o.uses > 10 ? "自触发良好，可考虑补路由" : "考虑补路由或归档"}</td></tr>`).join("") + `</table>` : "",
     "没有孤儿。"));
 
-  const sus = DATA.co_edges.filter(e => e.kind === "suspicious");
+  const sus = DATA.co_edges.filter(e => e.kind === "suspicious" &&
+    (!activeHarness || (byId[e.a] && (byId[e.a].harnesses || []).includes(activeHarness))));
   out.push(healthCard("疑似打架：同类技能互相抢触发", sus.length ? "hi" : "lo", `${sus.length} 对`,
     sus.length ? `<table><tr><th>A</th><th>B</th><th>共现</th></tr>` +
       sus.map(e => `<tr><td class="mono">${e.a}</td><td class="mono">${e.b}</td><td>${e.count}</td></tr>`).join("") + `</table>
@@ -687,7 +808,8 @@ const KIND_LABEL = {
 const SEV_LABEL = { hi: "高", md: "中", lo: "低" };
 
 function renderFix() {
-  const plan = DATA.fix_plan || [];
+  const plan = (DATA.fix_plan || []).filter(it =>
+    !activeHarness || it.skills.some(s => byId[s] && (byId[s].harnesses || []).includes(activeHarness)));
   const box = document.getElementById("fix");
   if (!plan.length) {
     box.innerHTML = `<div class="clean"><div class="big">没有待修项</div>
@@ -827,7 +949,14 @@ function switchView(v) {
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => switchView(b.dataset.view));
 
 /* ---------- init ---------- */
-renderCatbar(); renderGroups(); renderHeat(); renderCatLegend(); renderHealth(); renderFix();
+function renderAll() {
+  renderHbar();
+  renderCatbar(); renderGroups(); renderHeat(); renderCatLegend(); renderHealth(); renderFix();
+  simNodes = []; simEdges = [];
+  if (document.getElementById("v-graph").classList.contains("on")) buildGraph();
+}
+renderFix();
+renderAll();
 
 // 导航上的待修数量
 const _nf = document.getElementById("nav-fix");
